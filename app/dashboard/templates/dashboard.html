@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">STU</div>
+      <div>
+        <h1>STU BUAP — Servidor Operativo y Dashboard</h1>
+        <p>Base de Datos ACID · Recargas SPEI · Cambios HU-09 · Cancelación HU-10 · Validador QR HU-11</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="ws-pill" class="ws-pill">● Conectando...</span>
+      <a class="btn-link btn-cyan" href="/docs" target="_blank">API Swagger (/docs)</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPIs del MVP -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Padrón Activo</div>
+        <div class="kpi-value" id="kpi-estudiantes">0</div>
+        <div class="kpi-sub" id="kpi-pasajes-circ">0 pasajes activos</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Recargas SPEI (HU-05)</div>
+        <div class="kpi-value" id="kpi-pagos-ok">0</div>
+        <div class="kpi-sub" id="kpi-recaudacion">$0.00 MXN</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Boletos Vigentes (HU-07)</div>
+        <div class="kpi-value" id="kpi-boletos-activos">0</div>
+        <div class="kpi-sub" id="kpi-boletos-usados">0 abordados</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cambios Salida (HU-09)</div>
+        <div class="kpi-value" id="kpi-cambios">0</div>
+        <div class="kpi-sub">QRs rotados sin doble cobro</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cancelaciones (HU-10)</div>
+        <div class="kpi-value" id="kpi-cancelaciones">0</div>
+        <div class="kpi-sub">Pasajes recuperados al saldo</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Abordajes OK / Rech. (HU-11)</div>
+        <div class="kpi-value" id="kpi-abordajes">0 / 0</div>
+        <div class="kpi-sub">Validación QR de un solo uso</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <!-- Monitor de Rutas y Mapa de 36 Asientos -->
+      <div class="card col-5">
+        <div class="card-header">
+          <h2>Rutas, Salidas y Mapa 36 Asientos</h2>
+          <span class="tag">HU-06</span>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Ruta STU</label>
+            <select id="sel-ruta"></select>
+          </div>
+          <div class="field">
+            <label>Estudiante para reservar</label>
+            <select id="sel-estudiante-reserva"></select>
+          </div>
+          <button id="btn-reservar" class="btn-primary">Reservar Salida</button>
+        </div>
+        <div id="salidas-list" class="salidas-list"></div>
+        <div class="bus-wrapper">
+          <strong id="bus-titulo">Selecciona una salida</strong>
+          <div id="bus-grid" class="bus-grid"></div>
+        </div>
+      </div>
+
+      <!-- Laboratorio de Boletos: Cambio HU-09 y Cancelación HU-10 -->
+      <div class="card col-7">
+        <div class="card-header">
+          <h2>Gestión de Boletos Digitales QR</h2>
+          <span class="tag">HU-07 · HU-08 · HU-09 · HU-10</span>
+        </div>
+        <div id="alerta-boletos" style="display:none;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Estudiante</th>
+                <th>Viaje / Asiento / Versión</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-boletos"></tbody>
+          </table>
+        </div>
+        <div id="qr-preview-box" class="qr-box" style="display:none;">
+          <img id="qr-img" alt="QR Boleto STU" />
+          <div style="flex:1; min-width: 220px;">
+            <strong id="qr-meta"></strong>
+            <div id="qr-token-text" class="mono" style="margin: 6px 0;"></div>
+            <button class="btn-ghost btn-sm" onclick="guardarCopiaQr()">Guardar copia QR (probar invalidez tras HU-09/10)</button>
+            <div id="qr-guardados" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conciliación Bancaria SPEI / CoDi -->
+      <div class="card col-6">
+        <div class="card-header">
+          <h2>Recargas y Conciliación Bancaria (Sin Imágenes)</h2>
+          <span class="tag">HU-03 · HU-04 · HU-05</span>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Estudiante</label>
+            <select id="sel-estudiante-pago"></select>
+          </div>
+          <div class="field" style="max-width: 100px;">
+            <label>Pasajes</label>
+            <input id="inp-cantidad-pago" type="number" min="1" max="20" value="5" />
+          </div>
+          <div class="field" style="max-width: 120px;">
+            <label>Método</label>
+            <select id="sel-metodo-pago">
+              <option value="SPEI">SPEI</option>
+              <option value="CODI">CoDi</option>
+            </select>
+          </div>
+          <button id="btn-crear-pago" class="btn-cyan">Crear Orden</button>
+        </div>
+        <div id="alerta-pagos" style="display:none;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Matrícula / Referencia</th>
+                <th>Pasajes / Total</th>
+                <th>Estado</th>
+                <th>Simulador Webhook</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-pagos"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Validador QR al Abordar + Stream de Eventos -->
+      <div class="card col-6">
+        <div class="card-header">
+          <h2>Terminal Validadora de Abordaje QR</h2>
+          <span class="tag">HU-11</span>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Token QR del boleto (o selecciona "QR" arriba)</label>
+            <input id="inp-qr-abordaje" class="mono" placeholder="STU1.<boleto_id>.<salida_id>.<version>.<hmac>" />
+          </div>
+          <button id="btn-validar-qr" class="btn-ok">Validar Abordaje</button>
+        </div>
+        <div id="alerta-abordaje" style="display:none;"></div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin: 14px 0;" />
+        <div class="card-header" style="margin-bottom:8px;">
+          <h2>Stream de Eventos en Vivo</h2>
+          <span class="tag">WebSocket</span>
+        </div>
+        <div id="event-feed" class="event-feed"></div>
+      </div>
+
+      <!-- Políticas STU Configurables -->
+      <div class="card col-12">
+        <div class="card-header">
+          <h2>Políticas Operativas STU (En Caliente)</h2>
+          <span class="tag">HU-03 · HU-09 · HU-10</span>
+        </div>
+        <form id="form-politicas" class="form-row">
+          <div class="field"><label>Precio pasaje (MXN)</label><input id="pol-precio" type="number" step="0.5" min="1" /></div>
+          <div class="field"><label>Máx. pasajes recarga</label><input id="pol-max-recarga" type="number" min="1" /></div>
+          <div class="field"><label>Min. anticipación cambio (HU-09)</label><input id="pol-min-cambio" type="number" min="0" /></div>
+          <div class="field"><label>Min. anticipación cancelar (HU-10)</label><input id="pol-min-cancel" type="number" min="0" /></div>
+          <div class="field"><label>Máx. cambios por boleto</label><input id="pol-max-cambios" type="number" min="0" /></div>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-misma-ruta" type="checkbox" /> Cambio misma ruta</label>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-spei" type="checkbox" /> SPEI activo</label>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-codi" type="checkbox" /> CoDi activo</label>
+          <button type="submit" class="btn-primary">Guardar Políticas</button>
+        </form>
+        <div id="alerta-politicas" style="display:none;"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-backdrop" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="modal-titulo" style="margin-top:0; color:var(--buap-navy);"></h3>
+      <div id="modal-cuerpo"></div>
+      <div id="modal-acciones" style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
