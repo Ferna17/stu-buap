@@ -77,9 +77,9 @@ def crear_aplicacion() -> FastAPI:
     @instancia.middleware("http")
     async def proteger_peticiones(peticion: Request, llamar_siguiente):
         # 1. Límite máximo de tamaño de cuerpo para evitar ataques de saturación de memoria
-        tamano_header = peticion.headers.get("content-length")
-        if tamano_header and tamano_header.isdigit():
-            if int(tamano_header) > configuracion.tamano_maximo_cuerpo_bytes:
+        tamano_cabecera = peticion.headers.get("content-length")
+        if tamano_cabecera and tamano_cabecera.isdigit():
+            if int(tamano_cabecera) > configuracion.tamano_maximo_cuerpo_bytes:
                 return JSONResponse(
                     status_code=413,
                     content={"ok": False, "mensaje": "La petición excede el tamaño máximo permitido (64 KB)."},
@@ -93,7 +93,7 @@ def crear_aplicacion() -> FastAPI:
                     content={"ok": False, "mensaje": "La petición excede el tamaño máximo permitido (64 KB)."},
                 )
 
-        # 2. Control de frecuencia por IP (Rate Limiting)
+        # 2. Control de frecuencia por dirección IP (defensa contra fuerza bruta)
         ruta = peticion.url.path
         if ruta.startswith("/api/v1/"):
             ip = _obtener_ip_cliente(peticion)

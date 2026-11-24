@@ -1,4 +1,4 @@
-"""Suite de pruebas adversariales defensivas (OWASP A01-A07, IDOR, JWT, QR, Concurrencia y DoS)."""
+"""Pruebas de seguridad y ataques simulados para verificar defensas antes de publicar en Internet."""
 
 import asyncio
 import base64
@@ -14,12 +14,12 @@ from pruebas.conftest import obtener_cabeceras_admin, obtener_token
 from servidor.configuracion import configuracion
 
 
-async def prueba_adv_01_control_acceso_administracion_y_privacidad_titulares(cliente):
-    """Verifica que anónimos y estudiantes NO puedan acceder a endpoints administrativos ni matrículas ajenas."""
-    tok_est = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
-    cab_est = {"Authorization": f"Bearer {tok_est}"}
+async def prueba_seguridad_01_bloqueo_administracion_y_privacidad_asientos(cliente):
+    """Comprueba que visitantes anónimos y estudiantes no accedan a rutas de administración ni a matrículas ajenas."""
+    token_estudiante = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    cabecera_estudiante = {"Authorization": f"Bearer {token_estudiante}"}
 
-    rutas_admin = [
+    rutas_protegidas = [
         ("GET", "/api/v1/administracion/metricas", None),
         ("GET", "/api/v1/administracion/estudiantes", None),
         ("GET", "/api/v1/administracion/boletos", None),
@@ -30,111 +30,111 @@ async def prueba_adv_01_control_acceso_administracion_y_privacidad_titulares(cli
         ("POST", "/api/v1/administracion/simular/conciliar-pago", {"ordenId": "x", "estado": "CONFIRMADO"}),
     ]
 
-    for metodo, url, cuerpo in rutas_admin:
-        r_anon = await cliente.request(metodo, url, json=cuerpo)
-        assert r_anon.status_code == 401, f"Anónimo accedió a {metodo} {url}: {r_anon.status_code}"
+    for metodo, url, cuerpo in rutas_protegidas:
+        res_anonimo = await cliente.request(metodo, url, json=cuerpo)
+        assert res_anonimo.status_code == 401, f"Anónimo accedió a {metodo} {url}: {res_anonimo.status_code}"
 
-        r_est = await cliente.request(metodo, url, json=cuerpo, headers=cab_est)
-        assert r_est.status_code == 403, f"Estudiante accedió a {metodo} {url}: {r_est.status_code}"
+        res_estudiante = await cliente.request(metodo, url, json=cuerpo, headers=cabecera_estudiante)
+        assert res_estudiante.status_code == 403, f"Estudiante accedió a {metodo} {url}: {res_estudiante.status_code}"
 
-    # Anónimo y estudiante pidiendo ?incluir_titulares=true NO deben recibir matrículas de otros
-    for cab in ({}, cab_est):
-        det = await cliente.get("/api/v1/salidas/cu-cu2-1430?incluir_titulares=true", headers=cab)
-        assert det.status_code == 200
-        asiento_ocupado = det.json()["salida"]["mapaAsientos"][0]
+    # Anónimos y estudiantes que pidan incluir_titulares=true NO deben ver matrículas de otros alumnos
+    for cabecera in ({}, cabecera_estudiante):
+        detalle = await cliente.get("/api/v1/salidas/cu-cu2-1430?incluir_titulares=true", headers=cabecera)
+        assert detalle.status_code == 200
+        asiento_ocupado = detalle.json()["salida"]["mapaAsientos"][0]
         assert asiento_ocupado["estado"] == "OCUPADO"
         assert "titular" not in asiento_ocupado
 
 
-async def prueba_adv_02_websocket_bloquea_anonimo_y_estudiante(aplicacion_prueba, cliente):
-    """El canal WebSocket /ws/eventos rechaza conexiones anónimas o de estudiantes (código 1008)."""
-    tok_est = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
-    tok_admin = await obtener_token(
+async def prueba_seguridad_02_canal_tiempo_real_bloquea_sin_permiso(aplicacion_prueba, cliente):
+    """El canal WebSocket /ws/eventos rechaza conexiones sin sesión o de estudiantes (código 1008)."""
+    token_estudiante = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    token_admin = await obtener_token(
         cliente, "admin.stu@correo.buap.mx", "999000111", configuracion.contrasena_admin_inicial
     )
 
-    with TestClient(aplicacion_prueba) as cliente_sync:
-        with pytest.raises(WebSocketDisconnect) as err_anon:
-            with cliente_sync.websocket_connect("/ws/eventos"):
+    with TestClient(aplicacion_prueba) as cliente_sincrono:
+        with pytest.raises(WebSocketDisconnect) as error_anonimo:
+            with cliente_sincrono.websocket_connect("/ws/eventos"):
                 pass
-        assert err_anon.value.code == 1008
+        assert error_anonimo.value.code == 1008
 
-        with pytest.raises(WebSocketDisconnect) as err_est:
-            with cliente_sync.websocket_connect(f"/ws/eventos?token={tok_est}"):
+        with pytest.raises(WebSocketDisconnect) as error_estudiante:
+            with cliente_sincrono.websocket_connect(f"/ws/eventos?token={token_estudiante}"):
                 pass
-        assert err_est.value.code == 1008
+        assert error_estudiante.value.code == 1008
 
-        with cliente_sync.websocket_connect(f"/ws/eventos?token={tok_admin}") as ws:
-            saludo = ws.receive_json()
+        with cliente_sincrono.websocket_connect(f"/ws/eventos?token={token_admin}") as canal:
+            saludo = canal.receive_json()
             assert saludo["tipo"] == "CONEXION_ESTABLECIDA"
 
 
-async def prueba_adv_03_idor_cruzado_entre_estudiantes_en_boletos(cliente):
-    """Un estudiante autenticado NO puede consultar, cambiar ni cancelar el boleto de otro estudiante."""
-    tok_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
-    tok_jesus = await obtener_token(cliente, "jesus.maldonado@alumno.buap.mx", "202198765", "StuBuap2026")
-    cab_mateo = {"Authorization": f"Bearer {tok_mateo}"}
-    cab_jesus = {"Authorization": f"Bearer {tok_jesus}"}
+async def prueba_seguridad_03_proteccion_boletos_entre_estudiantes(cliente):
+    """Un estudiante NO puede consultar, cambiar de horario ni cancelar el boleto de otro compañero."""
+    token_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    token_jesus = await obtener_token(cliente, "jesus.maldonado@alumno.buap.mx", "202198765", "StuBuap2026")
+    cabecera_mateo = {"Authorization": f"Bearer {token_mateo}"}
+    cabecera_jesus = {"Authorization": f"Bearer {token_jesus}"}
 
-    r_res = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cab_mateo)
-    boleto_mateo = r_res.json()["boleto"]["id"]
+    reserva = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cabecera_mateo)
+    boleto_mateo = reserva.json()["boleto"]["id"]
 
-    # Jesús intenta acceder/manipular el boleto de Mateo (IDOR)
-    assert (await cliente.get(f"/api/v1/boletos/{boleto_mateo}", headers=cab_jesus)).status_code == 404
-    assert (await cliente.get(f"/api/v1/boletos/{boleto_mateo}/opciones-cambio", headers=cab_jesus)).status_code == 404
+    # Jesús intenta ver o modificar el boleto de Mateo -> el servidor responde 404 en todo
+    assert (await cliente.get(f"/api/v1/boletos/{boleto_mateo}", headers=cabecera_jesus)).status_code == 404
+    assert (await cliente.get(f"/api/v1/boletos/{boleto_mateo}/opciones-cambio", headers=cabecera_jesus)).status_code == 404
     assert (
         await cliente.post(
             f"/api/v1/boletos/{boleto_mateo}/cambiar",
             json={"nuevaSalidaId": "cu-cu2-1500"},
-            headers=cab_jesus,
+            headers=cabecera_jesus,
         )
     ).status_code == 404
     assert (
-        await cliente.get(f"/api/v1/boletos/{boleto_mateo}/previsualizar-cancelacion", headers=cab_jesus)
+        await cliente.get(f"/api/v1/boletos/{boleto_mateo}/previsualizar-cancelacion", headers=cabecera_jesus)
     ).status_code == 404
-    assert (await cliente.post(f"/api/v1/boletos/{boleto_mateo}/cancelar", headers=cab_jesus)).status_code == 404
+    assert (await cliente.post(f"/api/v1/boletos/{boleto_mateo}/cancelar", headers=cabecera_jesus)).status_code == 404
 
     # El boleto de Mateo sigue intacto y CONFIRMADO
-    det = await cliente.get(f"/api/v1/boletos/{boleto_mateo}", headers=cab_mateo)
-    assert det.status_code == 200
-    assert det.json()["boleto"]["estado"] == "CONFIRMADO"
+    detalle = await cliente.get(f"/api/v1/boletos/{boleto_mateo}", headers=cabecera_mateo)
+    assert detalle.status_code == 200
+    assert detalle.json()["boleto"]["estado"] == "CONFIRMADO"
 
 
-async def prueba_adv_04_escalacion_privilegios_mass_assignment(cliente):
-    """Intentar inyectar rol ADMIN o saldo en el registro es rechazado por validación estricta."""
-    r_ataque = await cliente.post(
+async def prueba_seguridad_04_bloqueo_campos_extra_privilegios(cliente):
+    """Intentar enviar rol ADMIN o pasajes gratis durante el registro es rechazado (HTTP 422)."""
+    respuesta = await cliente.post(
         "/api/v1/autenticacion/registrar",
         json={
             "nombres": "Atacante",
             "apellidos": "Prueba",
-            "correo": "atacante.mass@alumno.buap.mx",
+            "correo": "atacante.extra@alumno.buap.mx",
             "matricula": "202799901",
             "contrasena": "ClaveValida99",
             "rol": "ADMIN",
             "pasajesDisponibles": 999,
         },
     )
-    assert r_ataque.status_code == 422
+    assert respuesta.status_code == 422
 
 
-async def prueba_adv_05_manipulacion_criptografica_jwt(cliente):
-    """Rechaza JWT alg:none, firmado con clave falsa, expirado o con identificador corrupto."""
-    # 1. Token alg: none (sin firma)
-    hdr = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
-    pay = (
+async def prueba_seguridad_05_rechazo_tokens_jwt_alterados(cliente):
+    """Rechaza tokens JWT sin firma, firmados con otra clave, expirados o con identificador alterado."""
+    # 1. Token sin firma criptográfica (alg: none)
+    encabezado_b64 = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).decode().rstrip("=")
+    carga_b64 = (
         base64.urlsafe_b64encode(
             json.dumps({"sub": "1", "rol": "ADMIN", "exp": 9999999999, "iat": 1}).encode()
         )
         .decode()
         .rstrip("=")
     )
-    token_none = f"{hdr}.{pay}."
+    token_sin_firma = f"{encabezado_b64}.{carga_b64}."
 
-    # 2. Token firmado con secreto equivocado
+    # 2. Token firmado con clave falsa (de 32+ bytes para evitar avisos de longitud)
     ahora = datetime.now(timezone.utc)
-    token_falso = jwt.encode(
+    token_clave_falsa = jwt.encode(
         {"sub": "1", "rol": "ADMIN", "iat": int(ahora.timestamp()), "exp": int((ahora + timedelta(hours=1)).timestamp())},
-        "secreto-ajeno-incorrecto",
+        "clave-falsa-ajena-para-prueba-de-seguridad-32bytes",
         algorithm="HS256",
     )
 
@@ -150,8 +150,8 @@ async def prueba_adv_05_manipulacion_criptografica_jwt(cliente):
         algorithm="HS256",
     )
 
-    # 4. Token con sub no numérico (intento de inyección en consulta por PK)
-    token_sub_raro = jwt.encode(
+    # 4. Token con texto SQL en lugar de identificador numérico
+    token_id_invalido = jwt.encode(
         {
             "sub": "1 OR 1=1",
             "rol": "ADMIN",
@@ -162,148 +162,149 @@ async def prueba_adv_05_manipulacion_criptografica_jwt(cliente):
         algorithm="HS256",
     )
 
-    for tok in (token_none, token_falso, token_expirado, token_sub_raro, "no-es-jwt"):
-        res = await cliente.get("/api/v1/usuarios/perfil", headers={"Authorization": f"Bearer {tok}"})
+    for token_malo in (token_sin_firma, token_clave_falsa, token_expirado, token_id_invalido, "texto-invalido"):
+        res = await cliente.get("/api/v1/usuarios/perfil", headers={"Authorization": f"Bearer {token_malo}"})
         assert res.status_code == 401
 
 
-async def prueba_adv_06_falsificacion_qr_y_webhook_sin_secreto(cliente):
-    """Rechaza QRs manipulados/truncados y webhooks SPEI sin secreto válido."""
-    cab_admin = await obtener_cabeceras_admin(cliente)
-    tok_est = await obtener_token(cliente, "fernando.hernandez@alumno.buap.mx", "202112345", "StuBuap2026")
-    cab_est = {"Authorization": f"Bearer {tok_est}"}
+async def prueba_seguridad_06_rechazo_qr_falsificados_y_webhook_sin_clave(cliente):
+    """Bloquea códigos QR inventados/incompletos y notificaciones bancarias SPEI sin clave secreta válida."""
+    cabecera_admin = await obtener_cabeceras_admin(cliente)
+    token_est = await obtener_token(cliente, "fernando.hernandez@alumno.buap.mx", "202112345", "StuBuap2026")
+    cabecera_est = {"Authorization": f"Bearer {token_est}"}
 
-    # Crear orden SPEI e intentar confirmarla sin secreto o con secreto falso
     orden = (
-        await cliente.post("/api/v1/pagos/ordenes", json={"cantidadPasajes": 10, "metodoPago": "SPEI"}, headers=cab_est)
+        await cliente.post("/api/v1/pagos/ordenes", json={"cantidadPasajes": 10, "metodoPago": "SPEI"}, headers=cabecera_est)
     ).json()["orden"]
 
-    for secreto_malo in (None, "", "clave-adivinada", configuracion.secreto_webhook_spei[:-1]):
-        cab_hook = {"X-Spei-Secret": secreto_malo} if secreto_malo is not None else {}
-        r_hook = await cliente.post(
+    for clave_invalida in (None, "", "clave-adivinada", configuracion.secreto_webhook_spei[:-1]):
+        cab_webhook = {"X-Spei-Secret": clave_invalida} if clave_invalida is not None else {}
+        res_hook = await cliente.post(
             "/api/v1/pagos/webhook-bancario",
             json={"ordenId": orden["id"], "estado": "CONFIRMADO"},
-            headers=cab_hook,
+            headers=cab_webhook,
         )
-        assert r_hook.status_code == 403
+        assert res_hook.status_code == 403
 
-    # Saldo de Fernando sigue en 0
-    assert (await cliente.get("/api/v1/usuarios/perfil", headers=cab_est)).json()["usuario"]["pasajesDisponibles"] == 0
+    # El saldo de Fernando sigue en 0
+    assert (await cliente.get("/api/v1/usuarios/perfil", headers=cabecera_est)).json()["usuario"]["pasajesDisponibles"] == 0
 
-    # QRs falsificados o malformados rechazados en abordaje
-    qrs_maliciosos = [
-        "STU1.fake-id.cu-cu2-1430.1.000000000000000000000000",
+    # Códigos QR falsificados o mal estructurados son rechazados
+    codigos_falsos = [
+        "STU1.id-falso.cu-cu2-1430.1.000000000000000000000000",
         "STU1.solo.tres",
         "OTRO.id.cu-cu2-1430.1.abcdef1234567890abcdef12",
         "STU1.id.cu-cu2-1430.NaN.abcdef1234567890abcdef12",
     ]
-    for qr_malo in qrs_maliciosos:
-        r_val = await cliente.post("/api/v1/abordaje/validar", json={"codigoQr": qr_malo}, headers=cab_admin)
-        assert r_val.status_code == 400
-        assert r_val.json()["permitido"] is False
+    for qr_falso in codigos_falsos:
+        res_val = await cliente.post("/api/v1/abordaje/validar", json={"codigoQr": qr_falso}, headers=cabecera_admin)
+        assert res_val.status_code == 400
+        assert res_val.json()["permitido"] is False
 
 
-async def prueba_adv_07_inyecciones_sqli_xss_y_caracteres_control(cliente):
-    """Bloquea SQLi, CRLF, bytes nulos y evita fallos 500 ante cargas XSS."""
-    cab_admin = await obtener_cabeceras_admin(cliente)
-    tok_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
-    cab_mateo = {"Authorization": f"Bearer {tok_mateo}"}
+async def prueba_seguridad_07_bloqueo_inyeccion_sql_y_caracteres_control(cliente):
+    """Bloquea intentos de inyección SQL, saltos de línea CRLF y maneja textos HTML sin errores 500."""
+    cabecera_admin = await obtener_cabeceras_admin(cliente)
+    token_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    cabecera_mateo = {"Authorization": f"Bearer {token_mateo}"}
 
-    # SQLi en login
-    r_sqli = await cliente.post(
+    # Intento de inyección SQL en correo
+    res_sqli = await cliente.post(
         "/api/v1/autenticacion/ingresar",
         json={"correo": "' OR '1'='1@alumno.buap.mx", "matricula": "202345678", "contrasena": "AccesoStu99"},
     )
-    assert r_sqli.status_code == 400
+    assert res_sqli.status_code == 400
 
-    # Null byte y CRLF bloqueados en creación de salidas
-    r_crlf = await cliente.post(
+    # Salto CRLF rechazado al crear horarios
+    res_crlf = await cliente.post(
         "/api/v1/administracion/salidas",
         json={"rutaId": "CU-CU2", "horaSalida": "18:00\r\nSet-Cookie: a=1", "anden": "Andén 1"},
-        headers=cab_admin,
+        headers=cabecera_admin,
     )
-    assert r_crlf.status_code == 422
+    assert res_crlf.status_code == 422
 
-    # Motivo con etiqueta XSS en cancelación no provoca 500 y queda confinado como texto plano
-    res_b = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cab_mateo)
-    boleto_id = res_b.json()["boleto"]["id"]
-    r_canc = await cliente.post(
+    # Etiqueta HTML/JS en motivo de cancelación se guarda como texto plano sin romper el servidor
+    res_b1 = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cabecera_mateo)
+    boleto_id = res_b1.json()["boleto"]["id"]
+    res_canc = await cliente.post(
         f"/api/v1/boletos/{boleto_id}/cancelar",
-        json={"motivo": "<img src=x onerror=alert('xss')>"},
-        headers=cab_mateo,
+        json={"motivo": "<img src=x onerror=alert('prueba')>"},
+        headers=cabecera_mateo,
     )
-    assert r_canc.status_code == 200
+    assert res_canc.status_code == 200
 
-    # Motivo con salto CRLF sí es rechazado
-    res_b2 = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cab_mateo)
-    b2_id = res_b2.json()["boleto"]["id"]
-    r_canc_ctrl = await cliente.post(
-        f"/api/v1/boletos/{b2_id}/cancelar",
+    # Salto CRLF en motivo de cancelación sí se bloquea
+    res_b2 = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cabecera_mateo)
+    boleto_id_2 = res_b2.json()["boleto"]["id"]
+    res_canc_ctrl = await cliente.post(
+        f"/api/v1/boletos/{boleto_id_2}/cancelar",
         json={"motivo": "linea1\r\nlinea2"},
-        headers=cab_mateo,
+        headers=cabecera_mateo,
     )
-    assert r_canc_ctrl.status_code == 422
+    assert res_canc_ctrl.status_code == 422
 
 
-async def prueba_adv_08_concurrencia_doble_reembolso_y_doble_abordaje(cliente):
-    """8 cancelaciones simultáneas solo devuelven +1 pasaje; 8 escaneos simultáneos solo aprueban 1 abordaje."""
-    cab_admin = await obtener_cabeceras_admin(cliente)
-    tok_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
-    cab_mateo = {"Authorization": f"Bearer {tok_mateo}"}
+async def prueba_seguridad_08_concurrencia_doble_reembolso_y_doble_abordaje(cliente):
+    """8 cancelaciones al mismo tiempo solo devuelven +1 pasaje; 8 escaneos al mismo tiempo solo aprueban 1 abordaje."""
+    cabecera_admin = await obtener_cabeceras_admin(cliente)
+    token_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    cabecera_mateo = {"Authorization": f"Bearer {token_mateo}"}
 
-    # 1. Carrera de doble reembolso por cancelación (saldo 10 -> 9 -> debe quedar exactamente en 10)
-    b1 = (await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cab_mateo)).json()[
-        "boleto"
-    ]
-    res_cancelaciones = await asyncio.gather(
-        *(cliente.post(f"/api/v1/boletos/{b1['id']}/cancelar", headers=cab_mateo) for _ in range(8))
+    # 1. Intento de multiplicar saldo cancelando 8 veces simultáneamente el mismo boleto
+    boleto_1 = (
+        await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cabecera_mateo)
+    ).json()["boleto"]
+    cancelaciones = await asyncio.gather(
+        *(cliente.post(f"/api/v1/boletos/{boleto_1['id']}/cancelar", headers=cabecera_mateo) for _ in range(8))
     )
-    assert sum(1 for r in res_cancelaciones if r.status_code == 200) == 1
-    assert sum(1 for r in res_cancelaciones if r.status_code == 409) == 7
-    saldo = (await cliente.get("/api/v1/usuarios/perfil", headers=cab_mateo)).json()["usuario"]["pasajesDisponibles"]
-    assert saldo == 10
-
-    # 2. Carrera de doble abordaje simultáneo con el mismo QR válido
-    b2 = (await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cab_mateo)).json()[
-        "boleto"
+    assert sum(1 for r in cancelaciones if r.status_code == 200) == 1
+    assert sum(1 for r in cancelaciones if r.status_code == 409) == 7
+    saldo_actual = (await cliente.get("/api/v1/usuarios/perfil", headers=cabecera_mateo)).json()["usuario"][
+        "pasajesDisponibles"
     ]
-    res_abordajes = await asyncio.gather(
+    assert saldo_actual == 10
+
+    # 2. Intento de abordar 8 personas a la vez con el mismo QR válido
+    boleto_2 = (
+        await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=cabecera_mateo)
+    ).json()["boleto"]
+    abordajes = await asyncio.gather(
         *(
-            cliente.post("/api/v1/abordaje/validar", json={"codigoQr": b2["codigoQr"]}, headers=cab_admin)
+            cliente.post("/api/v1/abordaje/validar", json={"codigoQr": boleto_2["codigoQr"]}, headers=cabecera_admin)
             for _ in range(8)
         )
     )
-    assert sum(1 for r in res_abordajes if r.status_code == 200 and r.json()["permitido"]) == 1
-    assert sum(1 for r in res_abordajes if r.status_code == 409) == 7
+    assert sum(1 for r in abordajes if r.status_code == 200 and r.json()["permitido"]) == 1
+    assert sum(1 for r in abordajes if r.status_code == 409) == 7
 
 
-async def prueba_adv_09_fuerza_bruta_rate_limiting_429(cliente):
-    """Superar el límite de intentos de login por minuto dispara HTTP 429 con Retry-After."""
+async def prueba_seguridad_09_fuerza_bruta_limite_peticiones_429(cliente):
+    """Superar el máximo de intentos de inicio de sesión por minuto bloquea con HTTP 429."""
     limite = configuracion.limite_peticiones_auth_por_minuto
-    ultimo = None
+    ultima_respuesta = None
     for _ in range(limite + 2):
-        ultimo = await cliente.post(
+        ultima_respuesta = await cliente.post(
             "/api/v1/autenticacion/ingresar",
             json={"correo": "mateo.morales@alumno.buap.mx", "matricula": "202345678", "contrasena": "Incorrecta9"},
             headers={"CF-Connecting-IP": "203.0.113.77"},
         )
-    assert ultimo is not None
-    assert ultimo.status_code == 429
-    assert "retry-after" in ultimo.headers
+    assert ultima_respuesta is not None
+    assert ultima_respuesta.status_code == 429
+    assert "retry-after" in ultima_respuesta.headers
 
 
-async def prueba_adv_10_payload_gigante_413_y_cabeceras_csp_cors(cliente):
-    """Bloquea payloads > 64 KB (413) y verifica cabeceras defensivas CSP/CORS."""
+async def prueba_seguridad_10_peticion_gigante_413_y_cabeceras_seguridad(cliente):
+    """Bloquea peticiones mayores a 64 KB (HTTP 413) y valida las cabeceras de seguridad CSP y CORS."""
     cuerpo_enorme = {"correo": "a" * 70000, "matricula": "202345678", "contrasena": "AccesoStu99"}
-    r_grande = await cliente.post("/api/v1/autenticacion/ingresar", json=cuerpo_enorme)
-    assert r_grande.status_code == 413
+    res_grande = await cliente.post("/api/v1/autenticacion/ingresar", json=cuerpo_enorme)
+    assert res_grande.status_code == 413
 
-    r_panel = await cliente.get("/panel")
-    assert r_panel.status_code == 200
-    csp = r_panel.headers.get("content-security-policy", "")
-    assert "script-src 'self'" in csp
-    assert "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
-    assert r_panel.headers.get("x-content-type-options") == "nosniff"
-    # No debe combinar CORS comodín (*) con credentials: true
-    r_cors = await cliente.get("/salud", headers={"Origin": "https://sitio-externo.ejemplo"})
-    assert r_cors.headers.get("access-control-allow-credentials") != "true"
+    res_panel = await cliente.get("/panel")
+    assert res_panel.status_code == 200
+    politica_csp = res_panel.headers.get("content-security-policy", "")
+    assert "script-src 'self'" in politica_csp
+    assert "unsafe-inline" not in politica_csp.split("script-src")[1].split(";")[0]
+    assert res_panel.headers.get("x-content-type-options") == "nosniff"
+
+    res_cors = await cliente.get("/salud", headers={"Origin": "https://sitio-externo.ejemplo"})
+    assert res_cors.headers.get("access-control-allow-credentials") != "true"

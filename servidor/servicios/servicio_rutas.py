@@ -218,10 +218,10 @@ def _resolver_fecha_hora_salida(
 
 
 def _generar_id_salida(ruta_id: str, hora_salida: str) -> str:
-    slug_ruta = re.sub(r"[^a-z0-9]+", "-", ruta_id.lower()).strip("-")
-    slug_hora = re.sub(r"[^a-z0-9]+", "", hora_salida.lower())[:8] or "horario"
+    clave_ruta = re.sub(r"[^a-z0-9]+", "-", ruta_id.lower()).strip("-")
+    clave_hora = re.sub(r"[^a-z0-9]+", "", hora_salida.lower())[:8] or "horario"
     sufijo = uuid.uuid4().hex[:4]
-    return f"{slug_ruta}-{slug_hora}-{sufijo}"
+    return f"{clave_ruta}-{clave_hora}-{sufijo}"
 
 
 async def crear_salida(

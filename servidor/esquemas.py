@@ -1,4 +1,4 @@
-"""Esquemas Pydantic v2 estrictos (anti Mass Assignment y sin caracteres de control)."""
+"""Esquemas Pydantic v2 estrictos (sin campos no autorizados ni caracteres de control)."""
 
 from datetime import datetime, timezone
 import re
@@ -14,7 +14,7 @@ def _rechazar_control(valor: str | None) -> str | None:
 
 
 class ModeloEstricto(BaseModel):
-    """Bloquea campos adicionales inesperados para impedir ataques de Mass Assignment."""
+    """Bloquea campos adicionales inesperados para evitar inyección de privilegios o saldo."""
 
     model_config = ConfigDict(extra="forbid")
 
