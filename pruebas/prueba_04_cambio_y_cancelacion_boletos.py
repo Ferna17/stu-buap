@@ -1,6 +1,6 @@
 """Pruebas de cambio de horario/salida (HU-09) y cancelación con recuperación de pasaje (HU-10)."""
 
-from pruebas.conftest import obtener_token
+from pruebas.conftest import obtener_cabeceras_admin, obtener_token
 
 
 async def prueba_cambio_horario_hu09_libera_asiento_y_rota_qr_sin_doble_cobro(cliente):
@@ -90,9 +90,11 @@ async def prueba_cancelacion_boleto_hu10_previsualiza_libera_y_recupera_pasaje(c
 
 
 async def prueba_politicas_ventana_tiempo_bloquean_cambio_y_cancelacion(cliente):
+    cab_admin = await obtener_cabeceras_admin(cliente)
     r_pol = await cliente.put(
         "/api/v1/administracion/politicas",
         json={"min_minutos_cambio": 500, "min_minutos_cancelacion": 500},
+        headers=cab_admin,
     )
     assert r_pol.status_code == 200
 

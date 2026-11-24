@@ -34,6 +34,7 @@ from servidor.modelos.entidades import (
     Usuario,
     ValidacionAbordaje,
 )
+from servidor.seguridad.autenticacion_jwt import requerir_operador_o_admin
 from servidor.seguridad.motor_qr import generar_codigo_qr, generar_imagen_qr_base64
 from servidor.servicios.servicio_abordaje import validar_qr_abordaje
 from servidor.servicios.servicio_boletos import (
@@ -54,7 +55,11 @@ from servidor.servicios.servicio_rutas import (
     eliminar_salida,
 )
 
-enrutador = APIRouter(prefix="/api/v1/administracion", tags=["Panel Operativo y Administración"])
+enrutador = APIRouter(
+    prefix="/api/v1/administracion",
+    tags=["Panel Operativo y Administración"],
+    dependencies=[Depends(requerir_operador_o_admin)],
+)
 
 
 async def _contar_registros(sesion: AsyncSession, modelo, *condiciones) -> int:

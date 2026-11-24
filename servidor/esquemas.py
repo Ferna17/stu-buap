@@ -1,16 +1,31 @@
-"""Esquemas Pydantic v2 de entrada y salida para la API REST de STU BUAP."""
+"""Esquemas Pydantic v2 estrictos (anti Mass Assignment y sin caracteres de control)."""
 
 from datetime import datetime, timezone
-from pydantic import BaseModel, Field
+import re
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_REGEX_CONTROL = re.compile(r"[\r\n\x00]")
 
 
-class SolicitudIngreso(BaseModel):
+def _rechazar_control(valor: str | None) -> str | None:
+    if valor is not None and _REGEX_CONTROL.search(valor):
+        raise ValueError("El campo contiene caracteres de control no permitidos")
+    return valor
+
+
+class ModeloEstricto(BaseModel):
+    """Bloquea campos adicionales inesperados para impedir ataques de Mass Assignment."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class SolicitudIngreso(ModeloEstricto):
     correo: str = ""
     matricula: str = ""
     contrasena: str = ""
 
 
-class SolicitudRegistro(BaseModel):
+class SolicitudRegistro(ModeloEstricto):
     correo: str = ""
     matricula: str = ""
     contrasena: str = ""
@@ -39,37 +54,67 @@ class RespuestaAutenticacion(BaseModel):
     usuario: UsuarioRespuesta | None = None
 
 
-class SolicitudCrearOrdenPago(BaseModel):
-    cantidadPasajes: int = Field(..., ge=0)
-    metodoPago: str = Field(default="SPEI")
+class SolicitudCrearOrdenPago(ModeloEstricto):
+    cantidadPasajes: int = Field(..., ge=0, le=1000)
+    metodoPago: str = Field(default="SPEI", max_length=20)
+
+    @field_validator("metodoPago")
+    @classmethod
+    def validar_metodo(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
 
-class SolicitudWebhookPago(BaseModel):
-    ordenId: str
+class SolicitudWebhookPago(ModeloEstricto):
+    ordenId: str = Field(..., min_length=1, max_length=64)
     estado: str = Field(..., pattern="^(CONFIRMADO|RECHAZADO)$")
-    motivoRechazo: str | None = None
+    motivoRechazo: str | None = Field(default=None, max_length=200)
+
+    @field_validator("ordenId", "motivoRechazo")
+    @classmethod
+    def validar_textos(cls, v: str | None) -> str | None:
+        return _rechazar_control(v)
 
 
-class SolicitudReservarBoleto(BaseModel):
-    salidaId: str
+class SolicitudReservarBoleto(ModeloEstricto):
+    salidaId: str = Field(..., min_length=1, max_length=64)
+
+    @field_validator("salidaId")
+    @classmethod
+    def validar_salida(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
 
-class SolicitudCambiarSalida(BaseModel):
-    nuevaSalidaId: str
+class SolicitudCambiarSalida(ModeloEstricto):
+    nuevaSalidaId: str = Field(..., min_length=1, max_length=64)
+
+    @field_validator("nuevaSalidaId")
+    @classmethod
+    def validar_nueva_salida(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
 
-class SolicitudCancelarBoleto(BaseModel):
-    motivo: str = "Cambio de planes del estudiante"
+class SolicitudCancelarBoleto(ModeloEstricto):
+    motivo: str = Field(default="Cambio de planes del estudiante", max_length=200)
+
+    @field_validator("motivo")
+    @classmethod
+    def validar_motivo(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
 
-class SolicitudValidarAbordaje(BaseModel):
-    codigoQr: str
-    salidaId: str | None = None
-    operador: str = "Validador Terminal STU"
+class SolicitudValidarAbordaje(ModeloEstricto):
+    codigoQr: str = Field(..., min_length=1, max_length=256)
+    salidaId: str | None = Field(default=None, max_length=64)
+    operador: str = Field(default="Validador Terminal STU", max_length=80)
+
+    @field_validator("codigoQr", "salidaId", "operador")
+    @classmethod
+    def validar_campos(cls, v: str | None) -> str | None:
+        return _rechazar_control(v)
 
 
-class SolicitudActualizarPolitica(BaseModel):
-    precio_pasaje: float | None = Field(default=None, gt=0)
+class SolicitudActualizarPolitica(ModeloEstricto):
+    precio_pasaje: float | None = Field(default=None, gt=0, le=500)
     max_pasajes_recarga: int | None = Field(default=None, ge=1, le=100)
     min_minutos_cambio: int | None = Field(default=None, ge=0, le=1440)
     min_minutos_cancelacion: int | None = Field(default=None, ge=0, le=1440)
@@ -79,32 +124,52 @@ class SolicitudActualizarPolitica(BaseModel):
     habilitar_codi: bool | None = None
 
 
-class SolicitudSimularReserva(BaseModel):
-    matricula: str
-    salidaId: str
+class SolicitudSimularReserva(ModeloEstricto):
+    matricula: str = Field(..., min_length=9, max_length=9)
+    salidaId: str = Field(..., min_length=1, max_length=64)
+
+    @field_validator("matricula", "salidaId")
+    @classmethod
+    def validar_campos(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
 
-class SolicitudSimularOrden(BaseModel):
-    matricula: str
+class SolicitudSimularOrden(ModeloEstricto):
+    matricula: str = Field(..., min_length=9, max_length=9)
     cantidadPasajes: int = Field(default=5, ge=1, le=50)
-    metodoPago: str = "SPEI"
+    metodoPago: str = Field(default="SPEI", max_length=20)
     confirmarInmediato: bool = False
 
+    @field_validator("matricula", "metodoPago")
+    @classmethod
+    def validar_campos(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
 
-class SolicitudCrearSalida(BaseModel):
-    rutaId: str
+
+class SolicitudCrearSalida(ModeloEstricto):
+    rutaId: str = Field(..., min_length=1, max_length=40)
     horaSalida: str = Field(..., min_length=3, max_length=40)
-    fechaHoraSalida: str | None = None
+    fechaHoraSalida: str | None = Field(default=None, max_length=40)
     anden: str = Field(default="Andén 1", min_length=1, max_length=40)
     capacidad: int = Field(default=36, ge=1, le=60)
     estadoBase: str = Field(default="DISPONIBLE", pattern="^(DISPONIBLE|PROXIMO)$")
 
+    @field_validator("rutaId", "horaSalida", "fechaHoraSalida", "anden")
+    @classmethod
+    def validar_textos(cls, v: str | None) -> str | None:
+        return _rechazar_control(v)
 
-class SolicitudActualizarSalida(BaseModel):
+
+class SolicitudActualizarSalida(ModeloEstricto):
     horaSalida: str | None = Field(default=None, min_length=3, max_length=40)
-    fechaHoraSalida: str | None = None
+    fechaHoraSalida: str | None = Field(default=None, max_length=40)
     anden: str | None = Field(default=None, min_length=1, max_length=40)
     estadoBase: str | None = Field(default=None, pattern="^(DISPONIBLE|PROXIMO|FINALIZADA)$")
+
+    @field_validator("horaSalida", "fechaHoraSalida", "anden")
+    @classmethod
+    def validar_textos(cls, v: str | None) -> str | None:
+        return _rechazar_control(v)
 
 
 def asegurar_utc(fecha: datetime | None) -> datetime | None:

@@ -8,6 +8,34 @@
   <link rel="stylesheet" href="/estaticos/css/panel.css" />
 </head>
 <body>
+  <div id="pantalla-acceso" class="pantalla-acceso">
+    <div class="tarjeta-acceso">
+      <div class="marca" style="margin-bottom:14px;">
+        <div class="insignia-marca">STU</div>
+        <div>
+          <h2 style="margin:0; color:var(--buap-marino); font-size:1.1rem;">Acceso Administrativo STU BUAP</h2>
+          <p style="margin:2px 0 0; font-size:0.8rem; color:var(--texto-secundario);">Inicia sesión con tu cuenta autorizada para operar el panel</p>
+        </div>
+      </div>
+      <form id="formulario-acceso-admin" style="display:grid; gap:10px;">
+        <div class="campo">
+          <label>Correo institucional</label>
+          <input id="acceso-correo" type="email" value="admin.stu@correo.buap.mx" required autocomplete="username" />
+        </div>
+        <div class="campo">
+          <label>Matrícula / ID personal</label>
+          <input id="acceso-matricula" type="text" value="999000111" required />
+        </div>
+        <div class="campo">
+          <label>Contraseña</label>
+          <input id="acceso-contrasena" type="password" placeholder="Ingresa tu contraseña de administrador" required autocomplete="current-password" />
+        </div>
+        <div id="alerta-acceso" style="display:none;"></div>
+        <button type="submit" class="boton-primario" style="justify-content:center; padding:10px;">Ingresar al Panel</button>
+      </form>
+    </div>
+  </div>
+
   <header class="barra-superior">
     <div class="marca">
       <div class="insignia-marca">STU</div>
@@ -17,13 +45,14 @@
       </div>
     </div>
     <div class="acciones-barra">
-      <span id="estado-conexion" class="estado-conexion">● Conectando...</span>
+      <span id="estado-conexion" class="estado-conexion">● Sin sesión</span>
       <button id="btn-reiniciar-demo" class="boton-neutro boton-chico" title="Restaurar padrón, saldos y salidas iniciales">Reiniciar datos</button>
-      <a class="boton-enlace boton-celeste" href="/docs" target="_blank">Documentación API</a>
+      <a class="boton-enlace boton-celeste" href="/docs" target="_blank" rel="noopener noreferrer">Documentación API</a>
+      <button id="btn-cerrar-sesion" class="boton-error boton-chico" style="display:none;">Cerrar sesión</button>
     </div>
   </header>
 
-  <main class="contenedor">
+  <main class="contenedor" id="contenido-panel" style="display:none;">
     <section class="cuadricula-indicadores">
       <div class="tarjeta-indicador">
         <div class="etiqueta-indicador">Padrón Activo</div>
@@ -141,7 +170,7 @@
           <div style="flex:1; min-width: 220px;">
             <strong id="datos-qr"></strong>
             <div id="texto-codigo-qr" class="codigo-mono" style="margin: 6px 0;"></div>
-            <button class="boton-neutro boton-chico" onclick="guardarCopiaQr()">Guardar copia de este QR</button>
+            <button id="btn-guardar-qr" class="boton-neutro boton-chico" type="button">Guardar copia de este QR</button>
             <div id="lista-qr-guardados" style="margin-top:6px;"></div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import bcrypt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from servidor.configuracion import configuracion
 from servidor.modelos.entidades import (
     CorreoAlias,
     MovimientoSaldo,
@@ -98,7 +99,7 @@ async def cargar_datos_iniciales(sesion: AsyncSession, ahora_base: datetime | No
             nombres="Personal",
             apellidos="Autorizado STU",
             nombre="Personal Autorizado STU",
-            hash_contrasena=hashear_contrasena("AdminStu2026"),
+            hash_contrasena=hashear_contrasena(configuracion.contrasena_admin_inicial),
             pasajes_disponibles=0,
             rol="ADMIN",
             estado="ACTIVO",

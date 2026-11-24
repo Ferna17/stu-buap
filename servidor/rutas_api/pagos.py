@@ -1,5 +1,7 @@
 """Endpoints de recarga digital SPEI/CoDi y conciliación por webhook (HU-03, HU-04, HU-05)."""
 
+import hmac
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,7 +74,7 @@ async def recibir_webhook_bancario(
     x_spei_secret: str | None = Header(default=None),
     sesion: AsyncSession = Depends(obtener_sesion),
 ):
-    if x_spei_secret != configuracion.secreto_webhook_spei:
+    if not hmac.compare_digest(x_spei_secret or "", configuracion.secreto_webhook_spei):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Secreto de conciliación bancaria inválido",
