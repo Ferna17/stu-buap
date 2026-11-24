@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from servidor.base_datos import obtener_sesion
 from servidor.servicios.servicio_rutas import listar_rutas, listar_salidas, obtener_detalle_salida
 
-enrutador = APIRouter(prefix="/api/v1", tags=["Rutas y Salidas (HU-06)"])
+enrutador = APIRouter(prefix="/api/v1", tags=["Rutas y Salidas"])
 
 
 @enrutador.get("/rutas")

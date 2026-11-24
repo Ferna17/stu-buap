@@ -73,9 +73,9 @@ async def cargar_datos_iniciales(sesion: AsyncSession, ahora_base: datetime | No
         fernando = Usuario(
             matricula="202112345",
             correo="fernando.hernandez@alumno.buap.mx",
-            nombres="Fernando Jesús",
-            apellidos="Hernández Gorgua",
-            nombre="Fernando Jesús Hernández Gorgua",
+            nombres="Fernando ",
+            apellidos="Hernández",
+            nombre="Fernando  Hernández ",
             hash_contrasena=hashear_contrasena("StuBuap2026"),
             pasajes_disponibles=0,
             rol="ESTUDIANTE",

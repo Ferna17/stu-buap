@@ -16,7 +16,7 @@ from servidor.servicios.servicio_pagos import (
     procesar_conciliacion_pago,
 )
 
-enrutador = APIRouter(prefix="/api/v1/pagos", tags=["Pagos y Recargas (HU-03 a HU-05)"])
+enrutador = APIRouter(prefix="/api/v1/pagos", tags=["Pagos y Recargas"])
 
 
 @enrutador.get("/metodos")

@@ -28,14 +28,20 @@ Servidor-STU-BUAP/
 
 ## Ejecución Rápida (Chrome y VS Code)
 
-### Opción 1 — Doble clic para demostración
+### Opción 1 — Doble clic para demostración local
 Haz doble clic en **`iniciar_demo.bat`**: levanta el servidor en `127.0.0.1:8000` y abre automáticamente Chrome en `http://127.0.0.1:8000/panel`.
 
-### Opción 2 — Desde VS Code (`code`)
+### Opción 2 — Compartir por Internet desde tu laptop (para probar desde otro celular o ciudad)
+Haz doble clic en **`compartir_internet.bat`**:
+1. Arranca el servidor en tu laptop (`http://127.0.0.1:8000/panel`).
+2. Abre un túnel seguro con **Cloudflare Tunnel** y te muestra un enlace público **`https://xxxxx.trycloudflare.com`**.
+3. Comparte ese enlace (o `https://xxxxx.trycloudflare.com/panel`) a tu hermano: podrá conectarse con datos móviles desde la universidad u otra ciudad mientras tu laptop tenga las ventanas abiertas.
+
+### Opción 3 — Desde VS Code (`code`)
 1. Abre la carpeta `Servidor-STU-BUAP` en VS Code (ya incluye `.vscode/settings.json`, `launch.json` y `tasks.json`).
 2. Presiona **F5** (*"Iniciar Servidor y Panel STU BUAP"*).
 
-### Opción 3 — Desde PowerShell
+### Opción 4 — Desde PowerShell
 ```powershell
 cd "D:\Ingieneria de software\Ingieneria de software ii\Servidor-STU-BUAP"
 .\.venv\Scripts\python.exe iniciar_servidor.py --abrir

@@ -113,7 +113,7 @@ body {
   gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
 }
 .encabezado-tarjeta h2 { margin: 0; font-size: 1rem; color: var(--buap-marino); }
-.etiqueta-hu {
+.etiqueta-modulo {
   font-size: 0.72rem; font-weight: 700; padding: 3px 8px;
   border-radius: 999px; background: #e0f2fe; color: #0369a1;
 }

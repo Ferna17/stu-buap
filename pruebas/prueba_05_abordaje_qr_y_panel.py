@@ -64,6 +64,7 @@ async def prueba_panel_html_y_metricas_en_vivo(cliente):
     r_panel = await cliente.get("/panel")
     assert r_panel.status_code == 200
     assert "STU BUAP" in r_panel.text
+    assert "HU-" not in r_panel.text
 
     r_salud = await cliente.get("/salud")
     assert r_salud.status_code == 200

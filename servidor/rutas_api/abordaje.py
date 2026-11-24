@@ -10,7 +10,7 @@ from servidor.modelos.entidades import Usuario
 from servidor.seguridad.autenticacion_jwt import requerir_operador_o_admin
 from servidor.servicios.servicio_abordaje import validar_qr_abordaje
 
-enrutador = APIRouter(prefix="/api/v1/abordaje", tags=["Validación de Abordaje QR (HU-11)"])
+enrutador = APIRouter(prefix="/api/v1/abordaje", tags=["Validación de Abordaje QR"])
 
 
 @enrutador.post("/validar")

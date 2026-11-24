@@ -47,7 +47,7 @@ from servidor.servicios.servicio_pagos import (
     procesar_conciliacion_pago,
 )
 
-enrutador = APIRouter(prefix="/api/v1/administracion", tags=["Panel Operativo y Administración (E-05)"])
+enrutador = APIRouter(prefix="/api/v1/administracion", tags=["Panel Operativo y Administración"])
 
 
 async def _contar_registros(sesion: AsyncSession, modelo, *condiciones) -> int:

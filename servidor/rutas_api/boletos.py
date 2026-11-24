@@ -22,7 +22,7 @@ from servidor.servicios.servicio_boletos import (
     reservar_boleto,
 )
 
-enrutador = APIRouter(prefix="/api/v1/boletos", tags=["Boletos, Cambios y Cancelación (HU-06 a HU-10)"])
+enrutador = APIRouter(prefix="/api/v1/boletos", tags=["Boletos, Cambios y Cancelación"])
 
 
 @enrutador.post("/reservar")

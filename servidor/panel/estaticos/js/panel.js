@@ -209,8 +209,8 @@ async function cargarBoletos() {
           <button class="boton-celeste boton-chico" onclick="verQr('${b.id}')">QR</button>
           ${
             b.estado === "CONFIRMADO"
-              ? `<button class="boton-aviso boton-chico" onclick="abrirModalCambio('${b.id}')">Cambiar (HU-09)</button>
-                 <button class="boton-error boton-chico" onclick="abrirModalCancelar('${b.id}')">Cancelar (HU-10)</button>`
+              ? `<button class="boton-aviso boton-chico" onclick="abrirModalCambio('${b.id}')">Cambiar horario</button>
+                 <button class="boton-error boton-chico" onclick="abrirModalCancelar('${b.id}')">Cancelar boleto</button>`
               : ""
           }
         </td>
@@ -256,7 +256,7 @@ window.conciliarPago = async function (ordenId, nuevoEstado) {
 window.abrirModalCambio = async function (boletoId) {
   estadoPanel.boletoEnModal = boletoId;
   const { datos } = await llamarApi(`/api/v1/administracion/boletos/${boletoId}/opciones-cambio`);
-  document.getElementById("titulo-modal").textContent = "Cambiar horario / salida (HU-09)";
+  document.getElementById("titulo-modal").textContent = "Cambiar horario de salida";
   const cuerpo = document.getElementById("cuerpo-modal");
   if (!datos.elegible) {
     cuerpo.innerHTML = `<div class="caja-alerta alerta-error">${datos.motivo}</div>`;
@@ -295,7 +295,7 @@ window.confirmarCambio = async function () {
 window.abrirModalCancelar = async function (boletoId) {
   estadoPanel.boletoEnModal = boletoId;
   const { datos } = await llamarApi(`/api/v1/administracion/boletos/${boletoId}/previsualizar-cancelacion`);
-  document.getElementById("titulo-modal").textContent = "Cancelar boleto y recuperar pasaje (HU-10)";
+  document.getElementById("titulo-modal").textContent = "Cancelar boleto y recuperar pasaje";
   const cuerpo = document.getElementById("cuerpo-modal");
   const lista = (datos.consecuencias || []).map((c) => `<li>${c}</li>`).join("");
   cuerpo.innerHTML = `
@@ -384,7 +384,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const codigoQr = document.getElementById("campo-qr-abordaje").value.trim();
     const { codigo, datos } = await llamarApi("/api/v1/administracion/simular/abordaje", {
       method: "POST",
-      body: JSON.stringify({ codigoQr, operador: "Terminal Web HU-11" }),
+      body: JSON.stringify({ codigoQr, operador: "Terminal Web STU" }),
     });
     const extra = datos.detalle
       ? ` (${datos.detalle.estudiante} · Asiento #${datos.detalle.asiento})`

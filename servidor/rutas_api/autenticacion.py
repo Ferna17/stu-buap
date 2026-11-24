@@ -14,7 +14,7 @@ from servidor.servicios.servicio_autenticacion import (
     registrar_estudiante,
 )
 
-enrutador = APIRouter(prefix="/api/v1", tags=["Autenticación y Saldo (HU-01, HU-02)"])
+enrutador = APIRouter(prefix="/api/v1", tags=["Autenticación y Saldo"])
 
 
 @enrutador.post("/autenticacion/ingresar")

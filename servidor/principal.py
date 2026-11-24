@@ -40,7 +40,7 @@ def crear_aplicacion() -> FastAPI:
         version=configuracion.version,
         description=(
             "API REST transaccional en español, orientada a eventos y Panel Operativo en tiempo real "
-            "para el Sistema de Transporte Universitario BUAP (HU-01 a HU-11)."
+            "para el Sistema de Transporte Universitario BUAP."
         ),
         lifespan=ciclo_vida,
     )
