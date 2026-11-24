@@ -2,18 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Iniciar Servidor y Dashboard STU BUAP",
+      "name": "Iniciar Servidor y Panel STU BUAP",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/run.py",
-      "args": ["--no-reload"],
+      "program": "${workspaceFolder}/iniciar_servidor.py",
+      "args": ["--sin-recarga"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "env": {
         "DISABLE_SQLALCHEMY_CEXT_RUNTIME": "1"
       },
       "serverReadyAction": {
-        "pattern": "Dashboard:\\s+(http://127\\.0\\.0\\.1:\\d+/dashboard)",
+        "pattern": "Panel Web:\\s+(http://127\\.0\\.0\\.1:\\d+/panel)",
         "uriFormat": "%s",
         "action": "openExternally"
       }
