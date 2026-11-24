@@ -1,17 +1,20 @@
 """Endpoints administrativos, métricas en vivo, políticas y consola operativa del Dashboard."""
 
 import json
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 
-from app.database import get_db
+from app.database import candado_escritura_critica, get_db
 from app.events.event_bus import event_bus
 from app.models.entities import (
     Boleto,
     CambioBoleto,
+    CorreoAlias,
     EventoSistema,
+    MovimientoSaldo,
+    OcupacionAsiento,
     OrdenPago,
     PoliticaStu,
     Ruta,
@@ -19,6 +22,7 @@ from app.models.entities import (
     Usuario,
     ValidacionAbordaje,
 )
+from app.seed import seed_initial_data
 from app.schemas import (
     CambiarSalidaRequest,
     CancelarBoletoRequest,
@@ -302,3 +306,34 @@ async def post_simular_abordaje(req: ValidarAbordajeRequest, db: AsyncSession = 
         operador=req.operador or "Terminal Dashboard STU",
     )
     return JSONResponse(status_code=status_code, content=data)
+
+
+@router.post("/demo/reiniciar")
+async def post_reiniciar_demo(db: AsyncSession = Depends(get_db)):
+    """Restaura datos iniciales limpios en 1 clic para presentaciones y demos en vivo."""
+    async with candado_escritura_critica(db):
+        for entidad in (
+            ValidacionAbordaje,
+            CambioBoleto,
+            OcupacionAsiento,
+            Boleto,
+            OrdenPago,
+            MovimientoSaldo,
+            EventoSistema,
+            Salida,
+            Ruta,
+            CorreoAlias,
+            Usuario,
+            PoliticaStu,
+        ):
+            await db.execute(delete(entidad))
+        await db.commit()
+        await seed_initial_data(db)
+        evento = await event_bus.registrar_y_publicar(
+            db,
+            tipo="DEMO_REINICIADA",
+            mensaje="Entorno de demostración restaurado con datos iniciales limpios.",
+        )
+        await db.commit()
+    await event_bus.difundir(evento)
+    return {"ok": True, "mensaje": "Datos de demostración reiniciados correctamente."}

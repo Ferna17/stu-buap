@@ -403,6 +403,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     await refrescarTodo();
   });
 
+  document.getElementById("btn-reiniciar-demo").addEventListener("click", async () => {
+    const { status, data } = await api("/api/v1/admin/demo/reiniciar", { method: "POST" });
+    estado.qrGuardados = [];
+    document.getElementById("qr-guardados").innerHTML = "";
+    document.getElementById("qr-preview-box").style.display = "none";
+    document.getElementById("inp-qr-abordaje").value = "";
+    ["alerta-pagos", "alerta-abordaje", "alerta-politicas"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+    mostrarAlerta("alerta-boletos", status < 400 && data.ok, data.mensaje || "No se pudo reiniciar");
+    await refrescarTodo();
+  });
+
   await refrescarTodo();
   conectarWebSocket();
 });

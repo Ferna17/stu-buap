@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Iniciar Servidor y Dashboard STU BUAP",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "args": ["--no-reload"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {
+        "DISABLE_SQLALCHEMY_CEXT_RUNTIME": "1"
+      },
+      "serverReadyAction": {
+        "pattern": "Dashboard:\\s+(http://127\\.0\\.0\\.1:\\d+/dashboard)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

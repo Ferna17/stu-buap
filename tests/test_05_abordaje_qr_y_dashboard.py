@@ -73,3 +73,26 @@ async def test_dashboard_html_y_metricas_en_vivo(client):
     assert r_met.status_code == 200
     assert "kpis" in r_met.json()
     assert "politicas" in r_met.json()
+
+
+async def test_reiniciar_demo_restaura_estado_inicial(client):
+    tok = await obtener_token(client, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    h = {"Authorization": f"Bearer {tok}"}
+
+    # Reservar un boleto (saldo 10 -> 9, cu-cu2-1430 pasa a 18/36)
+    res_r = await client.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-1430"}, headers=h)
+    assert res_r.status_code == 201
+    assert res_r.json()["pasajesDisponibles"] == 9
+
+    # Reiniciar demo en 1 clic
+    r_reset = await client.post("/api/v1/admin/demo/reiniciar")
+    assert r_reset.status_code == 200
+    assert r_reset.json()["ok"] is True
+
+    # Verificar restauración limpia (Mateo vuelve a 10 pasajes y 0 boletos, cu-cu2-1430 a 17/36)
+    tok2 = await obtener_token(client, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    me = await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {tok2}"})
+    assert me.json()["usuario"]["pasajesDisponibles"] == 10
+
+    det = await client.get("/api/v1/salidas/cu-cu2-1430")
+    assert det.json()["salida"]["totalOcupados"] == 17

@@ -12,16 +12,26 @@ Backend asíncrono orientado a eventos para el MVP completo del **Sistema de Tra
 - **Cancelación y Recuperación de Pasaje (HU-10):** Previsualización de consecuencias, liberación instantánea del asiento, revocación del QR y devolución idempotente de `+1` pasaje al saldo.
 - **Validación al Abordar (HU-11) y Dashboard Web en Tiempo Real (`/dashboard`):** Stream WebSocket (`/ws/eventos`), monitor de 36 asientos, laboratorio de cambios/cancelaciones, simulador SPEI, terminal validadora QR y políticas editables en vivo.
 
-## Ejecución Rápida
+## Ejecución Rápida (Chrome y VS Code)
 
+### Opción 1 — Doble clic para demostración
+Haz doble clic en **`iniciar_demo.bat`**: levanta el servidor en `127.0.0.1:8000` y abre automáticamente Chrome en el Dashboard.
+
+### Opción 2 — Desde VS Code (`code`)
+1. Abre la carpeta `Servidor-STU-BUAP` en VS Code (ya incluye `.vscode/settings.json`, `launch.json` y `tasks.json`).
+2. Presiona **F5** (*"Iniciar Servidor y Dashboard STU BUAP"*): levanta el servidor y abre automáticamente `http://127.0.0.1:8000/dashboard`.
+
+### Opción 3 — Desde PowerShell
 ```powershell
 cd "D:\Ingieneria de software\Ingieneria de software ii\Servidor-STU-BUAP"
-.\.venv\Scripts\python.exe run.py
+.\.venv\Scripts\python.exe run.py --open
 ```
 
+> **Nota importante en Windows:** Abre siempre **`http://127.0.0.1:8000/dashboard`** (o `http://localhost:8000/dashboard`), **nunca `http://0.0.0.0:8000`**, ya que Chrome y VS Code en Windows rechazan `0.0.0.0` como dirección inválida/no segura. Si necesitas exponer el servidor a un celular Android en tu Wi-Fi, ejecuta `.\.venv\Scripts\python.exe run.py --lan` y en el celular usa la IP Wi-Fi de tu PC (en tu PC sigue entrando por `http://127.0.0.1:8000/dashboard`).
+
 Luego abre en tu navegador:
-- **Dashboard Operativo:** `http://localhost:8000/dashboard`
-- **Documentación Interactiva API (Swagger):** `http://localhost:8000/docs`
+- **Dashboard Operativo:** `http://127.0.0.1:8000/dashboard`
+- **Documentación Interactiva API (Swagger):** `http://127.0.0.1:8000/docs`
 
 ## Pruebas Automatizadas (Pytest)
 

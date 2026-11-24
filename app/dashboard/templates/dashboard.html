@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ title }}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23003B5C'/%3E%3Ctext x='32' y='40' font-family='Arial' font-size='22' font-weight='bold' text-anchor='middle' fill='%2300B5E2'%3ESTU%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/css/dashboard.css" />
 </head>
 <body>
@@ -17,11 +18,20 @@
     </div>
     <div class="topbar-actions">
       <span id="ws-pill" class="ws-pill">● Conectando...</span>
+      <button id="btn-reiniciar-demo" class="btn-ghost btn-sm" title="Restaurar padrón, saldos y salidas iniciales">Reiniciar Demo</button>
       <a class="btn-link btn-cyan" href="/docs" target="_blank">API Swagger (/docs)</a>
     </div>
   </header>
 
   <main class="container">
+    <section class="demo-strip">
+      <strong>Guía rápida de demostración:</strong>
+      <span>1) Crea y confirma un pago SPEI (sin imagen)</span>
+      <span>2) Reserva una salida en el mapa de 36 asientos</span>
+      <span>3) Abre el QR y guarda copia v1</span>
+      <span>4) Cambia horario (HU-09) y verifica que v1 es rechazado en HU-11</span>
+      <span>5) Cancela otro boleto (HU-10) y comprueba la devolución de +1 pasaje</span>
+    </section>
     <!-- KPIs del MVP -->
     <section class="kpi-grid">
       <div class="kpi-card">

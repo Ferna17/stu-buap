@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 720
     qr_hmac_secret: str = "dev-qr-hmac-secret-stu-buap-2026-cambiar-en-produccion"
     spei_webhook_secret: str = "stu-spei-webhook-2026"
+    host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: str = "*"
 
