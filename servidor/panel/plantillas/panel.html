@@ -75,9 +75,45 @@
           <button id="btn-reservar" class="boton-primario">Reservar Salida</button>
         </div>
         <div id="lista-salidas" class="lista-salidas"></div>
+        <div id="alerta-salidas" style="display:none; margin-bottom:10px;"></div>
+
+        <details class="panel-nuevo-horario">
+          <summary>+ Agregar nuevo horario a esta ruta</summary>
+          <form id="formulario-nueva-salida" class="fila-formulario" style="margin-top:10px; margin-bottom:0;">
+            <div class="campo" style="min-width:105px;">
+              <label>Hora (ej. 17:30)</label>
+              <input id="campo-nueva-hora" type="text" placeholder="17:30" required />
+            </div>
+            <div class="campo" style="min-width:110px;">
+              <label>Andén</label>
+              <input id="campo-nuevo-anden" type="text" value="Andén 3" required />
+            </div>
+            <div class="campo" style="min-width:120px;">
+              <label>Estado inicial</label>
+              <select id="sel-nuevo-estado">
+                <option value="DISPONIBLE">DISPONIBLE</option>
+                <option value="PROXIMO">PROXIMO</option>
+              </select>
+            </div>
+            <div class="campo" style="min-width:170px;">
+              <label>Fecha/hora exacta (opcional)</label>
+              <input id="campo-nueva-fecha" type="datetime-local" />
+            </div>
+            <button type="submit" class="boton-celeste">Agregar horario</button>
+          </form>
+        </details>
+
         <div class="caja-autobus">
-          <strong id="titulo-autobus">Selecciona una salida</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong id="titulo-autobus">Selecciona una salida</strong>
+            <div class="leyenda-asientos">
+              <span><i class="punto libre"></i>Libre</span>
+              <span><i class="punto ocupado"></i>Ocupado</span>
+              <span><i class="punto mio"></i>Seleccionado</span>
+            </div>
+          </div>
           <div id="cuadricula-autobus" class="cuadricula-autobus"></div>
+          <div id="detalle-asiento" class="detalle-asiento">Haz clic o pasa el cursor sobre un asiento para ver su estado y matrícula.</div>
         </div>
       </div>
 

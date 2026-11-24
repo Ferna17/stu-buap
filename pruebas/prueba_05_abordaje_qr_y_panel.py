@@ -94,3 +94,50 @@ async def prueba_reiniciar_demo_restaura_estado_inicial(cliente):
 
     det = await cliente.get("/api/v1/salidas/cu-cu2-1430")
     assert det.json()["salida"]["totalOcupados"] == 17
+
+
+async def prueba_gestion_horarios_salidas_crear_activar_eliminar_y_titular_asiento(cliente):
+    # 1. Crear nuevo horario 17:30 en CU-CU2
+    r_crear = await cliente.post(
+        "/api/v1/administracion/salidas",
+        json={"rutaId": "CU-CU2", "horaSalida": "17:30", "anden": "Andén 9", "estadoBase": "DISPONIBLE"},
+    )
+    assert r_crear.status_code == 201
+    nueva_id = r_crear.json()["salida"]["id"]
+    assert r_crear.json()["salida"]["totalDisponibles"] == 36
+
+    # 2. Reservar en el horario recién creado (asiento #1) y verificar titular en el mapa
+    tok = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    cab = {"Authorization": f"Bearer {tok}"}
+    r_res = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": nueva_id}, headers=cab)
+    assert r_res.status_code == 201
+    assert r_res.json()["boleto"]["asiento"] == 1
+
+    det = await cliente.get(f"/api/v1/salidas/{nueva_id}?incluir_titulares=true")
+    asiento_1 = det.json()["salida"]["mapaAsientos"][0]
+    assert asiento_1["estado"] == "OCUPADO"
+    assert asiento_1["titular"] == "202345678"
+
+    # 3. Intentar eliminar salida que ya tiene boleto -> bloqueado (409)
+    r_del_bloqueado = await cliente.delete(f"/api/v1/administracion/salidas/{nueva_id}")
+    assert r_del_bloqueado.status_code == 409
+
+    # 4. Activar salida PROXIMO (cu-cu2-proximo -> DISPONIBLE 18:15) y reservar en ella
+    r_act = await cliente.put(
+        "/api/v1/administracion/salidas/cu-cu2-proximo",
+        json={"horaSalida": "18:15", "anden": "Andén 5", "estadoBase": "DISPONIBLE"},
+    )
+    assert r_act.status_code == 200
+    assert r_act.json()["salida"]["estadoActual"] == "DISPONIBLE"
+
+    r_res_act = await cliente.post("/api/v1/boletos/reservar", json={"salidaId": "cu-cu2-proximo"}, headers=cab)
+    assert r_res_act.status_code == 201
+
+    # 5. Crear salida vacía y eliminarla limpiamente
+    r_vacia = await cliente.post(
+        "/api/v1/administracion/salidas",
+        json={"rutaId": "CU2-CU", "horaSalida": "19:00", "anden": "Andén 2", "estadoBase": "DISPONIBLE"},
+    )
+    vacia_id = r_vacia.json()["salida"]["id"]
+    r_del_ok = await cliente.delete(f"/api/v1/administracion/salidas/{vacia_id}")
+    assert r_del_ok.status_code == 200

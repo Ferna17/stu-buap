@@ -10,8 +10,10 @@ from servidor.base_datos import candado_escritura_critica, obtener_sesion
 from servidor.datos_iniciales import cargar_datos_iniciales
 from servidor.esquemas import (
     SolicitudActualizarPolitica,
+    SolicitudActualizarSalida,
     SolicitudCambiarSalida,
     SolicitudCancelarBoleto,
+    SolicitudCrearSalida,
     SolicitudSimularOrden,
     SolicitudSimularReserva,
     SolicitudValidarAbordaje,
@@ -45,6 +47,11 @@ from servidor.servicios.servicio_pagos import (
     crear_orden_pago,
     obtener_politica,
     procesar_conciliacion_pago,
+)
+from servidor.servicios.servicio_rutas import (
+    actualizar_salida,
+    crear_salida,
+    eliminar_salida,
 )
 
 enrutador = APIRouter(prefix="/api/v1/administracion", tags=["Panel Operativo y Administración"])
@@ -325,6 +332,30 @@ async def simular_abordaje(
         salida_id_esperada=solicitud.salidaId,
         operador=solicitud.operador or "Terminal Web STU",
     )
+    return JSONResponse(status_code=codigo, content=datos)
+
+
+@enrutador.post("/salidas")
+async def crear_horario_admin(
+    solicitud: SolicitudCrearSalida, sesion: AsyncSession = Depends(obtener_sesion)
+):
+    codigo, datos = await crear_salida(sesion, solicitud)
+    return JSONResponse(status_code=codigo, content=datos)
+
+
+@enrutador.put("/salidas/{salida_id}")
+async def actualizar_horario_admin(
+    salida_id: str,
+    solicitud: SolicitudActualizarSalida,
+    sesion: AsyncSession = Depends(obtener_sesion),
+):
+    codigo, datos = await actualizar_salida(sesion, salida_id, solicitud)
+    return JSONResponse(status_code=codigo, content=datos)
+
+
+@enrutador.delete("/salidas/{salida_id}")
+async def eliminar_horario_admin(salida_id: str, sesion: AsyncSession = Depends(obtener_sesion)):
+    codigo, datos = await eliminar_salida(sesion, salida_id)
     return JSONResponse(status_code=codigo, content=datos)
 
 

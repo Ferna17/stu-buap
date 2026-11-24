@@ -126,13 +126,18 @@ function pintarSalidas() {
   contenedor.innerHTML = estadoPanel.salidas
     .map((s) => {
       const claseActivo = s.id === estadoPanel.salidaSeleccionadaId ? "activo" : "";
+      const textoEditar = s.estadoActual === "PROXIMO" ? "Activar" : "Editar";
       return `
         <div class="elemento-salida ${claseActivo}" onclick="seleccionarSalida('${s.id}')">
           <div>
             <strong>${s.horaSalida}</strong> · <span class="subtexto">${s.anden}</span><br/>
-            <span class="subtexto">${s.totalDisponibles} de ${s.capacidad} disponibles</span>
+            <span class="subtexto">${s.totalDisponibles} libres · ${s.totalOcupados} ocupados (de ${s.capacidad})</span>
           </div>
-          <span class="insignia ${s.estadoActual}">${s.estadoActual} (${s.totalOcupados}/${s.capacidad})</span>
+          <div class="acciones-salida">
+            <span class="insignia ${s.estadoActual}">${s.estadoActual} (${s.totalOcupados}/${s.capacidad})</span>
+            <button class="boton-neutro boton-chico" onclick="event.stopPropagation(); abrirModalEditarSalida('${s.id}')">${textoEditar}</button>
+            <button class="boton-error boton-chico" onclick="event.stopPropagation(); eliminarSalida('${s.id}')">×</button>
+          </div>
         </div>`;
     })
     .join("");
@@ -144,30 +149,100 @@ window.seleccionarSalida = async function (salidaId) {
   await cargarDetalleSalida();
 };
 
+window.mostrarInfoAsiento = function (numero, estado, titular) {
+  const caja = document.getElementById("detalle-asiento");
+  if (!caja) return;
+  if (estado === "DISPONIBLE") {
+    caja.textContent = `Asiento #${numero}: DISPONIBLE para reservar.`;
+  } else {
+    const etiqueta = estado === "MI_ASIENTO" ? "Estudiante seleccionado" : "OCUPADO";
+    caja.textContent = `Asiento #${numero}: ${etiqueta}${titular ? ` · Matrícula ${titular}` : ""}`;
+  }
+};
+
 async function cargarDetalleSalida() {
   if (!estadoPanel.salidaSeleccionadaId) return;
   const matricula = document.getElementById("sel-estudiante-reserva")?.value || "";
   const { datos } = await llamarApi(
-    `/api/v1/salidas/${encodeURIComponent(estadoPanel.salidaSeleccionadaId)}?matricula=${encodeURIComponent(matricula)}`
+    `/api/v1/salidas/${encodeURIComponent(estadoPanel.salidaSeleccionadaId)}?matricula=${encodeURIComponent(matricula)}&incluir_titulares=true`
   );
   if (!datos.ok) return;
   const s = datos.salida;
-  document.getElementById("titulo-autobus").textContent = `${s.nombreRuta} · ${s.horaSalida} (${s.totalOcupados}/${s.capacidad})`;
+  document.getElementById("titulo-autobus").textContent =
+    `${s.nombreRuta} · ${s.horaSalida} (${s.totalDisponibles} libres / ${s.totalOcupados} ocupados)`;
   const cuadricula = document.getElementById("cuadricula-autobus");
   const mapa = s.mapaAsientos || [];
   let html = "";
+  const pintarAsiento = (a) => {
+    const titular = a.titular || "";
+    const titulo = a.estado === "DISPONIBLE"
+      ? `Asiento ${a.numero}: Disponible`
+      : `Asiento ${a.numero}: Ocupado por matrícula ${titular || "N/D"}`;
+    return `<div class="asiento ${a.estado}" title="${titulo}" onclick="mostrarInfoAsiento(${a.numero}, '${a.estado}', '${titular}')">${a.numero}</div>`;
+  };
   for (let i = 0; i < mapa.length; i += 4) {
     const fila = mapa.slice(i, i + 4);
-    fila.slice(0, 2).forEach((a) => {
-      html += `<div class="asiento ${a.estado}" title="Asiento ${a.numero}: ${a.estado}">${a.numero}</div>`;
-    });
+    fila.slice(0, 2).forEach((a) => { html += pintarAsiento(a); });
     html += `<div class="pasillo">|</div>`;
-    fila.slice(2, 4).forEach((a) => {
-      html += `<div class="asiento ${a.estado}" title="Asiento ${a.numero}: ${a.estado}">${a.numero}</div>`;
-    });
+    fila.slice(2, 4).forEach((a) => { html += pintarAsiento(a); });
   }
   cuadricula.innerHTML = html;
 }
+
+window.abrirModalEditarSalida = function (salidaId) {
+  const s = estadoPanel.salidas.find((x) => x.id === salidaId);
+  if (!s) return;
+  document.getElementById("titulo-modal").textContent = `Editar horario — ${s.nombreRuta}`;
+  document.getElementById("cuerpo-modal").innerHTML = `
+    <div class="fila-formulario" style="margin-bottom:0;">
+      <div class="campo">
+        <label>Hora de salida (ej. 18:15)</label>
+        <input id="edit-salida-hora" type="text" value="${s.horaSalida === "Hora por confirmar" ? "18:00" : s.horaSalida}" />
+      </div>
+      <div class="campo">
+        <label>Andén</label>
+        <input id="edit-salida-anden" type="text" value="${s.anden === "Andén por asignar" ? "Andén 3" : s.anden}" />
+      </div>
+      <div class="campo">
+        <label>Estado operativo</label>
+        <select id="edit-salida-estado">
+          <option value="DISPONIBLE" ${s.estadoBase === "DISPONIBLE" ? "selected" : ""}>DISPONIBLE</option>
+          <option value="PROXIMO" ${s.estadoBase === "PROXIMO" ? "selected" : ""}>PROXIMO</option>
+          <option value="FINALIZADA" ${s.estadoBase === "FINALIZADA" ? "selected" : ""}>FINALIZADA</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label>Fecha/hora exacta (opcional)</label>
+        <input id="edit-salida-fecha" type="datetime-local" />
+      </div>
+    </div>`;
+  document.getElementById("acciones-modal").innerHTML = `
+    <button class="boton-neutro" onclick="cerrarModal()">Cancelar</button>
+    <button class="boton-primario" onclick="guardarEdicionSalida('${s.id}')">Guardar cambios</button>`;
+  document.getElementById("fondo-modal").classList.add("abierto");
+};
+
+window.guardarEdicionSalida = async function (salidaId) {
+  const horaSalida = document.getElementById("edit-salida-hora").value.trim();
+  const anden = document.getElementById("edit-salida-anden").value.trim();
+  const estadoBase = document.getElementById("edit-salida-estado").value;
+  const fechaHoraSalida = document.getElementById("edit-salida-fecha").value.trim() || null;
+  const { codigo, datos } = await llamarApi(`/api/v1/administracion/salidas/${encodeURIComponent(salidaId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ horaSalida, anden, estadoBase, fechaHoraSalida }),
+  });
+  cerrarModal();
+  mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "Error al actualizar horario");
+  await refrescarTodo();
+};
+
+window.eliminarSalida = async function (salidaId) {
+  const { codigo, datos } = await llamarApi(`/api/v1/administracion/salidas/${encodeURIComponent(salidaId)}`, {
+    method: "DELETE",
+  });
+  mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo eliminar el horario");
+  await refrescarTodo();
+};
 
 async function cargarPagos() {
   const { datos } = await llamarApi("/api/v1/administracion/pagos");
@@ -413,13 +488,38 @@ document.addEventListener("DOMContentLoaded", async () => {
     await refrescarTodo();
   });
 
+  document.getElementById("formulario-nueva-salida").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const horaSalida = document.getElementById("campo-nueva-hora").value.trim();
+    const anden = document.getElementById("campo-nuevo-anden").value.trim();
+    const estadoBase = document.getElementById("sel-nuevo-estado").value;
+    const fechaHoraSalida = document.getElementById("campo-nueva-fecha").value.trim() || null;
+    const { codigo, datos } = await llamarApi("/api/v1/administracion/salidas", {
+      method: "POST",
+      body: JSON.stringify({
+        rutaId: estadoPanel.rutaSeleccionada,
+        horaSalida,
+        anden,
+        estadoBase,
+        fechaHoraSalida,
+      }),
+    });
+    mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo agregar el horario");
+    if (datos.ok && datos.salida) {
+      document.getElementById("campo-nueva-hora").value = "";
+      document.getElementById("campo-nueva-fecha").value = "";
+      estadoPanel.salidaSeleccionadaId = datos.salida.id;
+    }
+    await refrescarTodo();
+  });
+
   document.getElementById("btn-reiniciar-demo").addEventListener("click", async () => {
     const { codigo, datos } = await llamarApi("/api/v1/administracion/demo/reiniciar", { method: "POST" });
     estadoPanel.codigosQrGuardados = [];
     document.getElementById("lista-qr-guardados").innerHTML = "";
     document.getElementById("caja-vista-qr").style.display = "none";
     document.getElementById("campo-qr-abordaje").value = "";
-    ["alerta-pagos", "alerta-abordaje", "alerta-politicas"].forEach((id) => {
+    ["alerta-pagos", "alerta-abordaje", "alerta-politicas", "alerta-salidas"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.style.display = "none";
     });

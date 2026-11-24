@@ -32,9 +32,15 @@ async def consultar_salidas(
 async def consultar_detalle_salida(
     salida_id: str,
     matricula: str | None = Query(default=None),
+    incluir_titulares: bool = Query(default=False),
     sesion: AsyncSession = Depends(obtener_sesion),
 ):
-    salida = await obtener_detalle_salida(sesion, salida_id, matricula_actual=matricula)
+    salida = await obtener_detalle_salida(
+        sesion,
+        salida_id,
+        matricula_actual=matricula,
+        incluir_titulares=incluir_titulares,
+    )
     if salida is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salida no encontrada")
     return {"ok": True, "salida": salida}

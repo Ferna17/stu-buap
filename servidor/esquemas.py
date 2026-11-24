@@ -91,6 +91,22 @@ class SolicitudSimularOrden(BaseModel):
     confirmarInmediato: bool = False
 
 
+class SolicitudCrearSalida(BaseModel):
+    rutaId: str
+    horaSalida: str = Field(..., min_length=3, max_length=40)
+    fechaHoraSalida: str | None = None
+    anden: str = Field(default="Andén 1", min_length=1, max_length=40)
+    capacidad: int = Field(default=36, ge=1, le=60)
+    estadoBase: str = Field(default="DISPONIBLE", pattern="^(DISPONIBLE|PROXIMO)$")
+
+
+class SolicitudActualizarSalida(BaseModel):
+    horaSalida: str | None = Field(default=None, min_length=3, max_length=40)
+    fechaHoraSalida: str | None = None
+    anden: str | None = Field(default=None, min_length=1, max_length=40)
+    estadoBase: str | None = Field(default=None, pattern="^(DISPONIBLE|PROXIMO|FINALIZADA)$")
+
+
 def asegurar_utc(fecha: datetime | None) -> datetime | None:
     """Normaliza fechas leídas desde SQLite a UTC con zona horaria."""
     if fecha is None:
