@@ -24,10 +24,13 @@ async def prueba_seguridad_01_bloqueo_administracion_y_privacidad_asientos(clien
         ("GET", "/api/v1/administracion/estudiantes", None),
         ("GET", "/api/v1/administracion/boletos", None),
         ("GET", "/api/v1/administracion/pagos", None),
+        ("GET", "/api/v1/administracion/rutas", None),
+        ("GET", "/api/v1/administracion/dispositivos", None),
+        ("GET", "/api/v1/administracion/reportes/pagos.csv", None),
         ("PUT", "/api/v1/administracion/politicas", {"precio_pasaje": 0.5}),
         ("POST", "/api/v1/administracion/demo/reiniciar", None),
         ("POST", "/api/v1/administracion/salidas", {"rutaId": "CU-CU2", "horaSalida": "20:00", "anden": "A1"}),
-        ("POST", "/api/v1/administracion/simular/conciliar-pago", {"ordenId": "x", "estado": "CONFIRMADO"}),
+        ("POST", "/api/v1/administracion/pagos/conciliar", {"ordenId": "x", "estado": "CONFIRMADO"}),
     ]
 
     for metodo, url, cuerpo in rutas_protegidas:

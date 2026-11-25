@@ -124,23 +124,48 @@ class SolicitudActualizarPolitica(ModeloEstricto):
     habilitar_codi: bool | None = None
 
 
-class SolicitudSimularReserva(ModeloEstricto):
-    matricula: str = Field(..., min_length=9, max_length=9)
-    salidaId: str = Field(..., min_length=1, max_length=64)
+class SolicitudCrearRuta(ModeloEstricto):
+    id: str = Field(..., min_length=2, max_length=40, pattern="^[A-Za-z0-9_-]+$")
+    nombre: str = Field(..., min_length=2, max_length=80)
+    origen: str = Field(..., min_length=2, max_length=80)
+    destino: str = Field(..., min_length=2, max_length=80)
 
-    @field_validator("matricula", "salidaId")
+    @field_validator("id", "nombre", "origen", "destino")
     @classmethod
-    def validar_campos(cls, v: str) -> str:
+    def validar_textos(cls, v: str) -> str:
         return _rechazar_control(v) or ""
 
 
-class SolicitudSimularOrden(ModeloEstricto):
-    matricula: str = Field(..., min_length=9, max_length=9)
-    cantidadPasajes: int = Field(default=5, ge=1, le=50)
-    metodoPago: str = Field(default="SPEI", max_length=20)
-    confirmarInmediato: bool = False
+class SolicitudEstadoRuta(ModeloEstricto):
+    activa: bool
+    reembolsarBoletosActivos: bool = True
+    motivo: str = Field(default="Suspensión operativa de ruta STU", max_length=200)
 
-    @field_validator("matricula", "metodoPago")
+    @field_validator("motivo")
+    @classmethod
+    def validar_motivo(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
+
+
+class SolicitudCancelarSalidaContingencia(ModeloEstricto):
+    motivo: str = Field(default="Contingencia operativa en unidad STU", min_length=3, max_length=200)
+
+    @field_validator("motivo")
+    @classmethod
+    def validar_motivo(cls, v: str) -> str:
+        return _rechazar_control(v) or ""
+
+
+class SolicitudEstadoUsuario(ModeloEstricto):
+    estado: str = Field(..., pattern="^(ACTIVO|SUSPENDIDO)$")
+
+
+class SolicitudLatidoDispositivo(ModeloEstricto):
+    dispositivoId: str = Field(..., min_length=3, max_length=80)
+    modelo: str = Field(default="Dispositivo Android STU", min_length=2, max_length=100)
+    pantallaActual: str = Field(default="Inicio", max_length=80)
+
+    @field_validator("dispositivoId", "modelo", "pantallaActual")
     @classmethod
     def validar_campos(cls, v: str) -> str:
         return _rechazar_control(v) or ""

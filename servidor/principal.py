@@ -71,7 +71,13 @@ def crear_aplicacion() -> FastAPI:
         allow_origins=origenes,
         allow_credentials=not es_comodin,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Spei-Secret"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Spei-Secret",
+            "X-Dispositivo-Id",
+            "X-Dispositivo-Modelo",
+        ],
     )
 
     @instancia.middleware("http")

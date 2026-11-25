@@ -4,21 +4,39 @@ from datetime import datetime, timedelta, timezone
 import re
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from servidor.base_datos import candado_escritura_critica
+from servidor.base_datos import aplicar_bloqueo_fila, candado_escritura_critica
 from servidor.esquemas import (
     SolicitudActualizarSalida,
+    SolicitudCrearRuta,
     SolicitudCrearSalida,
+    SolicitudEstadoRuta,
     asegurar_utc,
 )
 from servidor.eventos.bus_eventos import bus_eventos
-from servidor.modelos.entidades import Boleto, OcupacionAsiento, Ruta, Salida
+from servidor.modelos.entidades import (
+    Boleto,
+    MovimientoSaldo,
+    OcupacionAsiento,
+    Ruta,
+    Salida,
+    Usuario,
+)
 
 
-def calcular_estado_actual(salida: Salida, total_ocupados: int, ahora: datetime | None = None) -> str:
+def calcular_estado_actual(
+    salida: Salida,
+    total_ocupados: int,
+    ahora: datetime | None = None,
+    ruta_activa: bool = True,
+) -> str:
     """Calcula el estado operativo real de una salida STU."""
+    if not ruta_activa:
+        return "SUSPENDIDA"
+    if salida.estado_base == "CANCELADA":
+        return "CANCELADA"
     ahora_utc = ahora or datetime.now(timezone.utc)
     if salida.estado_base == "PROXIMO":
         return "PROXIMO"
@@ -66,9 +84,10 @@ def salida_a_diccionario(
 ) -> dict:
     """Serializa una salida junto con su cupo y estado en tiempo real."""
     ahora = datetime.now(timezone.utc)
+    ruta_activa = bool(ruta.activa) if ruta is not None else True
     total_ocupados = min(len(ocupacion_por_asiento), salida.capacidad)
     total_disponibles = max(0, salida.capacidad - total_ocupados)
-    estado_actual = calcular_estado_actual(salida, total_ocupados, ahora)
+    estado_actual = calcular_estado_actual(salida, total_ocupados, ahora, ruta_activa=ruta_activa)
     fecha_utc = asegurar_utc(salida.fecha_hora_salida)
     minutos_restantes = (
         int((fecha_utc - ahora).total_seconds() // 60) if fecha_utc is not None else None
@@ -85,6 +104,7 @@ def salida_a_diccionario(
     datos = {
         "id": salida.id,
         "rutaId": salida.ruta_id,
+        "rutaActiva": ruta_activa,
         "nombreRuta": ruta.nombre if ruta else salida.ruta_id,
         "origen": ruta.origen if ruta else "",
         "destino": ruta.destino if ruta else "",
@@ -111,9 +131,43 @@ def salida_a_diccionario(
 
 async def listar_rutas(sesion: AsyncSession) -> list[dict]:
     """Retorna todas las rutas activas del STU BUAP."""
-    rutas = (await sesion.execute(select(Ruta).where(Ruta.activa.is_(True)))).scalars().all()
+    rutas = (await sesion.execute(select(Ruta).where(Ruta.activa.is_(True)).order_by(Ruta.id))).scalars().all()
     return [
         {"id": r.id, "nombre": r.nombre, "origen": r.origen, "destino": r.destino, "activa": r.activa}
+        for r in rutas
+    ]
+
+
+async def listar_todas_rutas_admin(sesion: AsyncSession) -> list[dict]:
+    """Retorna todas las rutas (activas y suspendidas) con conteo de salidas y boletos vigentes."""
+    rutas = (await sesion.execute(select(Ruta).order_by(Ruta.id))).scalars().all()
+    salidas = (await sesion.execute(select(Salida))).scalars().all()
+
+    salidas_por_ruta: dict[str, int] = {}
+    ruta_de_salida: dict[str, str] = {}
+    for s in salidas:
+        salidas_por_ruta[s.ruta_id] = salidas_por_ruta.get(s.ruta_id, 0) + 1
+        ruta_de_salida[s.id] = s.ruta_id
+
+    boletos_confirmados = (
+        await sesion.execute(select(Boleto.salida_id).where(Boleto.estado == "CONFIRMADO"))
+    ).scalars().all()
+    boletos_por_ruta: dict[str, int] = {}
+    for sid in boletos_confirmados:
+        rid = ruta_de_salida.get(sid)
+        if rid:
+            boletos_por_ruta[rid] = boletos_por_ruta.get(rid, 0) + 1
+
+    return [
+        {
+            "id": r.id,
+            "nombre": r.nombre,
+            "origen": r.origen,
+            "destino": r.destino,
+            "activa": r.activa,
+            "totalSalidas": salidas_por_ruta.get(r.id, 0),
+            "boletosConfirmados": boletos_por_ruta.get(r.id, 0),
+        }
         for r in rutas
     ]
 
@@ -124,12 +178,19 @@ async def listar_salidas(
     matricula_actual: str | None = None,
     incluir_mapa: bool = False,
     incluir_titulares: bool = False,
+    solo_rutas_activas: bool = True,
 ) -> list[dict]:
     """Retorna las salidas filtradas por ruta con ocupación actualizada."""
     mapa_rutas = {r.id: r for r in (await sesion.execute(select(Ruta))).scalars().all()}
     consulta = select(Salida)
     if ruta_id:
         consulta = consulta.where(Salida.ruta_id == ruta_id.strip())
+    if solo_rutas_activas:
+        rutas_activas_ids = [rid for rid, r in mapa_rutas.items() if r.activa]
+        if not rutas_activas_ids:
+            return []
+        consulta = consulta.where(Salida.ruta_id.in_(rutas_activas_ids), Salida.estado_base != "CANCELADA")
+
     salidas = (
         await sesion.execute(consulta.order_by(Salida.fecha_hora_salida.asc().nulls_last(), Salida.id))
     ).scalars().all()
@@ -359,3 +420,261 @@ async def eliminar_salida(sesion: AsyncSession, salida_id: str) -> tuple[int, di
 
     await bus_eventos.difundir(paquete_evento)
     return 200, {"ok": True, "mensaje": f"Horario {hora_texto} eliminado correctamente."}
+
+
+async def _cancelar_boletos_por_contingencia(
+    sesion: AsyncSession,
+    ids_salidas: list[str],
+    motivo: str,
+    ahora: datetime,
+) -> tuple[int, int]:
+    """Cancela boletos CONFIRMADO de las salidas dadas, libera asientos y devuelve +1 pasaje idempotente."""
+    if not ids_salidas:
+        return 0, 0
+
+    boletos_activos = (
+        await sesion.execute(
+            aplicar_bloqueo_fila(
+                select(Boleto).where(Boleto.salida_id.in_(ids_salidas), Boleto.estado == "CONFIRMADO"),
+                sesion,
+            )
+        )
+    ).scalars().all()
+
+    boletos_cancelados = 0
+    pasajes_reembolsados = 0
+    motivo_limpio = (motivo or "Contingencia operativa STU BUAP")[:255]
+
+    for boleto in boletos_activos:
+        await sesion.execute(delete(OcupacionAsiento).where(OcupacionAsiento.boleto_id == boleto.id))
+        boleto.estado = "CANCELADO"
+        boleto.asiento_actual = None
+        boleto.semilla_qr = None
+        boleto.motivo_cancelacion = motivo_limpio
+        boleto.cancelado_en = ahora
+        boleto.actualizado_en = ahora
+        boletos_cancelados += 1
+
+        clave_unica = f"contingencia:{boleto.id}"
+        mov_existente = (
+            await sesion.execute(
+                select(MovimientoSaldo).where(MovimientoSaldo.clave_idempotencia == clave_unica)
+            )
+        ).scalar_one_or_none()
+        if mov_existente is None:
+            usuario = (
+                await sesion.execute(
+                    aplicar_bloqueo_fila(select(Usuario).where(Usuario.id == boleto.usuario_id), sesion)
+                )
+            ).scalar_one_or_none()
+            if usuario is not None:
+                usuario.pasajes_disponibles += 1
+                pasajes_reembolsados += 1
+                sesion.add(
+                    MovimientoSaldo(
+                        usuario_id=usuario.id,
+                        tipo="REEMBOLSO_CONTINGENCIA_STU",
+                        variacion=1,
+                        saldo_resultante=usuario.pasajes_disponibles,
+                        referencia_id=boleto.id,
+                        clave_idempotencia=clave_unica,
+                        descripcion=f"Reembolso automático por contingencia STU: {motivo_limpio[:180]}",
+                    )
+                )
+
+    # Liberar cualquier ocupación semilla o residual de esas salidas para dejarlas limpias
+    await sesion.execute(delete(OcupacionAsiento).where(OcupacionAsiento.salida_id.in_(ids_salidas)))
+    return boletos_cancelados, pasajes_reembolsados
+
+
+async def crear_ruta(sesion: AsyncSession, solicitud: SolicitudCrearRuta) -> tuple[int, dict]:
+    """Crea una ruta nueva en el catálogo oficial STU BUAP."""
+    ruta_id = solicitud.id.strip()
+    async with candado_escritura_critica(sesion):
+        existente = await sesion.get(Ruta, ruta_id)
+        if existente is not None:
+            return 409, {"ok": False, "mensaje": f"Ya existe una ruta registrada con el código {ruta_id}."}
+
+        nueva_ruta = Ruta(
+            id=ruta_id,
+            nombre=solicitud.nombre.strip(),
+            origen=solicitud.origen.strip(),
+            destino=solicitud.destino.strip(),
+            activa=True,
+        )
+        sesion.add(nueva_ruta)
+        paquete_evento = await bus_eventos.registrar_evento(
+            sesion,
+            tipo="RUTA_CREADA",
+            entidad_id=nueva_ruta.id,
+            mensaje=f"Nueva ruta STU registrada: {nueva_ruta.nombre} ({nueva_ruta.origen} -> {nueva_ruta.destino})",
+            datos={"rutaId": nueva_ruta.id, "activa": True},
+        )
+        await sesion.commit()
+
+    await bus_eventos.difundir(paquete_evento)
+    return 201, {
+        "ok": True,
+        "mensaje": f"Ruta {nueva_ruta.nombre} creada y activada correctamente.",
+        "ruta": {
+            "id": nueva_ruta.id,
+            "nombre": nueva_ruta.nombre,
+            "origen": nueva_ruta.origen,
+            "destino": nueva_ruta.destino,
+            "activa": nueva_ruta.activa,
+            "totalSalidas": 0,
+            "boletosConfirmados": 0,
+        },
+    }
+
+
+async def cambiar_estado_ruta(
+    sesion: AsyncSession, ruta_id: str, solicitud: SolicitudEstadoRuta
+) -> tuple[int, dict]:
+    """Activa o suspende una ruta; al suspenderla puede cancelar boletos activos y devolver +1 pasaje."""
+    ahora = datetime.now(timezone.utc)
+    boletos_cancelados = 0
+    pasajes_reembolsados = 0
+
+    async with candado_escritura_critica(sesion):
+        ruta = await sesion.get(Ruta, ruta_id.strip())
+        if ruta is None:
+            return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
+
+        ruta.activa = solicitud.activa
+        if not solicitud.activa and solicitud.reembolsarBoletosActivos:
+            ids_salidas = (
+                await sesion.execute(select(Salida.id).where(Salida.ruta_id == ruta.id))
+            ).scalars().all()
+            boletos_cancelados, pasajes_reembolsados = await _cancelar_boletos_por_contingencia(
+                sesion, list(ids_salidas), solicitud.motivo, ahora
+            )
+
+        accion_txt = "reactivada" if ruta.activa else "suspendida"
+        detalle_reembolso = (
+            f" · {boletos_cancelados} boleto(s) cancelado(s) y {pasajes_reembolsados} pasaje(s) devueltos"
+            if not ruta.activa and boletos_cancelados > 0
+            else ""
+        )
+        paquete_evento = await bus_eventos.registrar_evento(
+            sesion,
+            tipo="RUTA_ESTADO_ACTUALIZADO",
+            entidad_id=ruta.id,
+            mensaje=f"Ruta {ruta.nombre} {accion_txt}{detalle_reembolso}",
+            datos={
+                "rutaId": ruta.id,
+                "activa": ruta.activa,
+                "boletosCancelados": boletos_cancelados,
+                "pasajesReembolsados": pasajes_reembolsados,
+            },
+        )
+        await sesion.commit()
+        ruta_resp = {
+            "id": ruta.id,
+            "nombre": ruta.nombre,
+            "origen": ruta.origen,
+            "destino": ruta.destino,
+            "activa": ruta.activa,
+        }
+
+    await bus_eventos.difundir(paquete_evento)
+    return 200, {
+        "ok": True,
+        "mensaje": f"Ruta {ruta_resp['nombre']} {accion_txt} correctamente.{detalle_reembolso}",
+        "ruta": ruta_resp,
+        "boletosCancelados": boletos_cancelados,
+        "pasajesReembolsados": pasajes_reembolsados,
+    }
+
+
+async def eliminar_ruta(sesion: AsyncSession, ruta_id: str) -> tuple[int, dict]:
+    """Elimina una ruta únicamente si no tiene historial de boletos emitidos."""
+    async with candado_escritura_critica(sesion):
+        ruta = await sesion.get(Ruta, ruta_id.strip())
+        if ruta is None:
+            return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
+
+        ids_salidas = (
+            await sesion.execute(select(Salida.id).where(Salida.ruta_id == ruta.id))
+        ).scalars().all()
+        if ids_salidas:
+            boleto_historico = (
+                await sesion.execute(
+                    select(Boleto.id).where(Boleto.salida_id.in_(list(ids_salidas))).limit(1)
+                )
+            ).scalar_one_or_none()
+            if boleto_historico is not None:
+                return 409, {
+                    "ok": False,
+                    "mensaje": (
+                        "No se puede eliminar la ruta porque tiene historial de boletos emitidos. "
+                        "Suspéndela para ocultarla sin perder la trazabilidad contable."
+                    ),
+                }
+            await sesion.execute(
+                delete(OcupacionAsiento).where(OcupacionAsiento.salida_id.in_(list(ids_salidas)))
+            )
+            await sesion.execute(delete(Salida).where(Salida.ruta_id == ruta.id))
+
+        nombre_ruta = ruta.nombre
+        id_limpio = ruta.id
+        await sesion.delete(ruta)
+        paquete_evento = await bus_eventos.registrar_evento(
+            sesion,
+            tipo="RUTA_ELIMINADA",
+            entidad_id=id_limpio,
+            mensaje=f"Ruta eliminada del catálogo: {nombre_ruta} ({id_limpio})",
+            datos={"rutaId": id_limpio},
+        )
+        await sesion.commit()
+
+    await bus_eventos.difundir(paquete_evento)
+    return 200, {"ok": True, "mensaje": f"Ruta {nombre_ruta} eliminada permanentemente."}
+
+
+async def cancelar_salida_por_contingencia(
+    sesion: AsyncSession, salida_id: str, motivo: str
+) -> tuple[int, dict]:
+    """Cancela una salida operativa por contingencia, libera asientos y devuelve +1 pasaje a alumnos afectados."""
+    ahora = datetime.now(timezone.utc)
+    async with candado_escritura_critica(sesion):
+        salida = await sesion.get(Salida, salida_id.strip())
+        if salida is None:
+            return 404, {"ok": False, "mensaje": "No se encontró la salida seleccionada."}
+
+        ruta = await sesion.get(Ruta, salida.ruta_id)
+        salida.estado_base = "CANCELADA"
+        boletos_cancelados, pasajes_reembolsados = await _cancelar_boletos_por_contingencia(
+            sesion, [salida.id], motivo, ahora
+        )
+
+        paquete_evento = await bus_eventos.registrar_evento(
+            sesion,
+            tipo="SALIDA_CANCELADA_CONTINGENCIA",
+            entidad_id=salida.id,
+            mensaje=(
+                f"Contingencia en {salida.ruta_id} ({salida.hora_salida}): "
+                f"{boletos_cancelados} boleto(s) cancelado(s) y +{pasajes_reembolsados} pasaje(s) devuelto(s)"
+            ),
+            datos={
+                "rutaId": salida.ruta_id,
+                "salidaId": salida.id,
+                "estado": "CANCELADA",
+                "boletosCancelados": boletos_cancelados,
+                "pasajesReembolsados": pasajes_reembolsados,
+            },
+        )
+        await sesion.commit()
+        salida_dict = salida_a_diccionario(salida, ruta, {}, incluir_mapa=True, incluir_titulares=True)
+
+    await bus_eventos.difundir(paquete_evento)
+    return 200, {
+        "ok": True,
+        "mensaje": (
+            f"Salida {salida_dict['horaSalida']} cancelada por contingencia. "
+            f"Se reembolsaron {pasajes_reembolsados} pasaje(s) y se liberaron los asientos."
+        ),
+        "boletosCancelados": boletos_cancelados,
+        "pasajesReembolsados": pasajes_reembolsados,
+        "salida": salida_dict,
+    }

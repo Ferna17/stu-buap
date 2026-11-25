@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from servidor.base_datos import crear_motor_y_fabrica, inicializar_tablas, obtener_sesion
 from servidor.configuracion import configuracion
 from servidor.datos_iniciales import cargar_datos_iniciales
+from servidor.eventos.gestor_dispositivos import gestor_dispositivos
 from servidor.principal import crear_aplicacion
 from servidor.seguridad.limitador_peticiones import limitador_peticiones
 
@@ -39,6 +40,7 @@ async def aplicacion_prueba(fabrica_bd):
     """Instancia aislada de FastAPI conectada a la BD temporal de la prueba."""
     limitador_peticiones.reiniciar()
     limitador_peticiones.activo = True
+    gestor_dispositivos.reiniciar()
     app_instancia = crear_aplicacion()
 
     async def _reemplazar_sesion() -> AsyncGenerator[AsyncSession, None]:
@@ -51,6 +53,7 @@ async def aplicacion_prueba(fabrica_bd):
     finally:
         app_instancia.dependency_overrides.clear()
         limitador_peticiones.reiniciar()
+        gestor_dispositivos.reiniciar()
 
 
 @pytest_asyncio.fixture

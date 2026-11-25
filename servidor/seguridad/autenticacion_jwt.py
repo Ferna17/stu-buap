@@ -107,3 +107,13 @@ async def validar_operador_websocket(token: str | None, sesion: AsyncSession) ->
     if usuario.rol not in ("OPERADOR", "ADMIN"):
         return None
     return usuario
+
+
+async def validar_usuario_websocket(token: str | None, sesion: AsyncSession) -> Usuario | None:
+    """Verifica que una conexión WebSocket pertenezca a cualquier usuario activo (estudiante o personal)."""
+    if not token:
+        return None
+    try:
+        return await _resolver_usuario_desde_token(token, sesion)
+    except HTTPException:
+        return None

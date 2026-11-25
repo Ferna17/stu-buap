@@ -1,4 +1,4 @@
-"""Servicio transaccional de boletos QR: reserva (HU-06..08), cambio de horario (HU-09) y cancelación (HU-10)."""
+"""Servicio transaccional de boletos QR: reservación, cambio de horario y cancelación."""
 
 from datetime import datetime, timezone
 import uuid
@@ -106,12 +106,22 @@ async def reservar_boleto(
             return 404, {"ok": False, "mensaje": "No se encontró la salida seleccionada."}
 
         ruta = await sesion.get(Ruta, salida.ruta_id)
+        if ruta is None or not ruta.activa:
+            return 400, {
+                "ok": False,
+                "mensaje": "La ruta se encuentra suspendida temporalmente y no admite reservaciones.",
+            }
         ocupaciones = (
             await sesion.execute(select(OcupacionAsiento).where(OcupacionAsiento.salida_id == salida.id))
         ).scalars().all()
         asientos_ocupados = {oc.numero_asiento for oc in ocupaciones}
-        estado_actual = calcular_estado_actual(salida, len(asientos_ocupados), ahora)
+        estado_actual = calcular_estado_actual(salida, len(asientos_ocupados), ahora, ruta_activa=ruta.activa)
 
+        if estado_actual in ("CANCELADA", "SUSPENDIDA"):
+            return 400, {
+                "ok": False,
+                "mensaje": "Esta salida fue cancelada por contingencia o su ruta está suspendida.",
+            }
         if estado_actual == "PROXIMO":
             return 400, {"ok": False, "mensaje": "Este autobús es próximo y aún tiene hora por confirmar"}
         if estado_actual == "FINALIZADA":
@@ -297,14 +307,17 @@ async def obtener_opciones_cambio(
 
     alternativas = []
     for candidata in candidatas:
+        ruta_cand = mapa_rutas.get(candidata.ruta_id)
+        if ruta_cand is None or not ruta_cand.activa:
+            continue
         ocupaciones = (
             await sesion.execute(select(OcupacionAsiento).where(OcupacionAsiento.salida_id == candidata.id))
         ).scalars().all()
         mapa = {oc.numero_asiento: oc.matricula_titular for oc in ocupaciones}
-        estado_cand = calcular_estado_actual(candidata, len(mapa), ahora)
+        estado_cand = calcular_estado_actual(candidata, len(mapa), ahora, ruta_activa=ruta_cand.activa)
         ya_tiene_asiento = any(m.lower() == usuario.matricula.lower() for m in mapa.values())
         if estado_cand == "DISPONIBLE" and not ya_tiene_asiento:
-            alternativas.append(salida_a_diccionario(candidata, mapa_rutas.get(candidata.ruta_id), mapa, usuario.matricula))
+            alternativas.append(salida_a_diccionario(candidata, ruta_cand, mapa, usuario.matricula))
 
     return 200, {
         "ok": True,
@@ -356,12 +369,26 @@ async def cambiar_salida_boleto(
                 "mensaje": f"Las políticas activas solo permiten cambios dentro de la ruta {salida_origen.ruta_id}.",
             }
 
+        ruta_destino = await sesion.get(Ruta, salida_destino.ruta_id)
+        if ruta_destino is None or not ruta_destino.activa:
+            return 400, {
+                "ok": False,
+                "mensaje": "La ruta de destino está suspendida y no admite cambios de horario.",
+            }
+
         ocup_destino = (
             await sesion.execute(select(OcupacionAsiento).where(OcupacionAsiento.salida_id == salida_destino.id))
         ).scalars().all()
         asientos_destino = {oc.numero_asiento for oc in ocup_destino}
-        estado_destino = calcular_estado_actual(salida_destino, len(asientos_destino), ahora)
+        estado_destino = calcular_estado_actual(
+            salida_destino, len(asientos_destino), ahora, ruta_activa=ruta_destino.activa
+        )
 
+        if estado_destino in ("CANCELADA", "SUSPENDIDA"):
+            return 400, {
+                "ok": False,
+                "mensaje": "La salida destino fue cancelada o pertenece a una ruta suspendida.",
+            }
         if estado_destino != "DISPONIBLE":
             return 409, {
                 "ok": False,
@@ -415,7 +442,6 @@ async def cambiar_salida_boleto(
             )
         )
 
-        ruta_destino = await sesion.get(Ruta, salida_destino.ruta_id)
         paquete_evento = await bus_eventos.registrar_evento(
             sesion,
             tipo="BOLETO_CAMBIADO",
