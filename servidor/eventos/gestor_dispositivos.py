@@ -7,8 +7,15 @@ import uuid
 class GestorDispositivosConectados:
     """Contabiliza celulares Android y Paneles Web conectados al servidor en tiempo real."""
 
-    def __init__(self, ttl_http_segundos: int = 300) -> None:
+    def __init__(
+        self,
+        ttl_http_segundos: int = 300,
+        max_http_por_matricula: int = 5,
+        max_http_totales: int = 500,
+    ) -> None:
         self._ttl_http_segundos = ttl_http_segundos
+        self._max_http_por_matricula = max_http_por_matricula
+        self._max_http_totales = max_http_totales
         self._conexiones_ws: dict[str, dict] = {}
         self._sesiones_http: dict[str, dict] = {}
 
@@ -88,6 +95,19 @@ class GestorDispositivosConectados:
         ahora = self._ahora_utc()
         self._purgar_http_expirados(ahora)
         clave = dispositivo_id.strip()[:80]
+        if clave not in self._sesiones_http:
+            sesiones_usuario = [
+                (k, v["_marca_dt"])
+                for k, v in self._sesiones_http.items()
+                if v["matricula"] == matricula
+            ]
+            if len(sesiones_usuario) >= self._max_http_por_matricula:
+                sesiones_usuario.sort(key=lambda item: item[1])
+                for clave_vieja, _ in sesiones_usuario[: len(sesiones_usuario) - self._max_http_por_matricula + 1]:
+                    self._sesiones_http.pop(clave_vieja, None)
+            if len(self._sesiones_http) >= self._max_http_totales:
+                clave_mas_vieja = min(self._sesiones_http.items(), key=lambda item: item[1]["_marca_dt"])[0]
+                self._sesiones_http.pop(clave_mas_vieja, None)
         tipo_cliente = "APP_ESTUDIANTE" if rol == "ESTUDIANTE" else "PANEL_ADMIN"
         existente = self._sesiones_http.get(clave)
         conectado_en = existente["conectadoEn"] if existente else ahora.isoformat()

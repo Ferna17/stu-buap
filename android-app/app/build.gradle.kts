@@ -110,6 +110,8 @@ android {
                                 "Módulo de Consulta de Rutas, Horarios y Mapa de 36 Asientos STU Android (HU-06 - BICEP/CORRECT)"
                             clase.endsWith("ClienteApiStuTest") ->
                                 "Cliente REST / Integración HTTP STU Android (MockWebServer)"
+                            clase.endsWith("ClienteApiAdversarialTest") ->
+                                "Pruebas Adversariales Agresivas de Red y Seguridad STU Android (MockWebServer)"
                             else ->
                                 "Módulo de Inicio de Sesión STU Android (HU-01 - BICEP/CORRECT)"
                         }

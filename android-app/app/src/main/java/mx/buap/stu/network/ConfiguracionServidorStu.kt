@@ -45,15 +45,25 @@ class GestorConfiguracionServidor(
         val URL_LAN_COMPILADA: String = normalizarUrlBase(BuildConfig.URL_SERVIDOR_DEFECTO)
         val URL_WIFI_EJEMPLO: String = URL_LAN_COMPILADA
 
+        private val REGEX_ESQUEMA = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):.*")
+        private val REGEX_HOST_PUERTO = Regex("^[a-zA-Z0-9.-]+:\\d+(/.*)?$")
+
         fun normalizarUrlBase(urlCruda: String): String {
             val limpia = urlCruda.trim().trimEnd('/')
-            if (limpia.isEmpty()) return URL_EMULADOR_DEFECTO
-            return if (
-                limpia.startsWith("http://", ignoreCase = true) ||
+            if (limpia.isEmpty() || limpia.any { it.isWhitespace() || it == '\u0000' }) {
+                return URL_EMULADOR_DEFECTO
+            }
+            if (limpia.startsWith("http://", ignoreCase = true) ||
                 limpia.startsWith("https://", ignoreCase = true)
             ) {
-                limpia
-            } else if (limpia.contains("trycloudflare.com", ignoreCase = true)) {
+                val resto = limpia.substringAfter("://")
+                if (resto.isBlank() || resto.startsWith("/")) return URL_EMULADOR_DEFECTO
+                return limpia
+            }
+            if (REGEX_ESQUEMA.matches(limpia) && !REGEX_HOST_PUERTO.matches(limpia)) {
+                return URL_EMULADOR_DEFECTO
+            }
+            return if (limpia.contains("trycloudflare.com", ignoreCase = true)) {
                 "https://$limpia"
             } else {
                 "http://$limpia"

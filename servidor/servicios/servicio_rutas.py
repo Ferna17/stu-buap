@@ -289,10 +289,6 @@ async def crear_salida(
     sesion: AsyncSession, solicitud: SolicitudCrearSalida
 ) -> tuple[int, dict]:
     """Da de alta un nuevo horario en una ruta existente y lo publica en tiempo real."""
-    ruta = await sesion.get(Ruta, solicitud.rutaId.strip())
-    if ruta is None:
-        return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
-
     hora_limpia = (
         "Hora por confirmar"
         if solicitud.estadoBase == "PROXIMO" and not solicitud.horaSalida.strip()
@@ -304,33 +300,38 @@ async def crear_salida(
     if not ok_fecha:
         return 400, {"ok": False, "mensaje": error_fecha}
 
-    salida_id = _generar_id_salida(ruta.id, hora_limpia)
-    nueva_salida = Salida(
-        id=salida_id,
-        ruta_id=ruta.id,
-        hora_salida=hora_limpia,
-        fecha_hora_salida=fecha_utc,
-        anden=solicitud.anden.strip(),
-        capacidad=solicitud.capacidad,
-        estado_base=solicitud.estadoBase,
-    )
-
     async with candado_escritura_critica(sesion):
+        ruta = await sesion.get(Ruta, solicitud.rutaId.strip())
+        if ruta is None:
+            return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
+
+        salida_id = _generar_id_salida(ruta.id, hora_limpia)
+        nueva_salida = Salida(
+            id=salida_id,
+            ruta_id=ruta.id,
+            hora_salida=hora_limpia,
+            fecha_hora_salida=fecha_utc,
+            anden=solicitud.anden.strip(),
+            capacidad=solicitud.capacidad,
+            estado_base=solicitud.estadoBase,
+        )
         sesion.add(nueva_salida)
+        ruta_nombre = ruta.nombre
         paquete_evento = await bus_eventos.registrar_evento(
             sesion,
             tipo="SALIDA_CREADA",
             entidad_id=nueva_salida.id,
-            mensaje=f"Nuevo horario agregado en {ruta.nombre}: {nueva_salida.hora_salida} ({nueva_salida.anden})",
+            mensaje=f"Nuevo horario agregado en {ruta_nombre}: {nueva_salida.hora_salida} ({nueva_salida.anden})",
             datos={"rutaId": ruta.id, "salidaId": nueva_salida.id, "estado": nueva_salida.estado_base},
         )
         await sesion.commit()
+        salida_dict = salida_a_diccionario(nueva_salida, ruta, {}, incluir_mapa=True, incluir_titulares=True)
 
     await bus_eventos.difundir(paquete_evento)
     return 201, {
         "ok": True,
-        "mensaje": f"Horario {nueva_salida.hora_salida} agregado correctamente a la ruta {ruta.nombre}.",
-        "salida": salida_a_diccionario(nueva_salida, ruta, {}, incluir_mapa=True, incluir_titulares=True),
+        "mensaje": f"Horario {salida_dict['horaSalida']} agregado correctamente a la ruta {ruta_nombre}.",
+        "salida": salida_dict,
     }
 
 

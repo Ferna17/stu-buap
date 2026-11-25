@@ -83,6 +83,12 @@ async def candado_escritura_critica(sesion: AsyncSession) -> AsyncGenerator[None
     dialecto = sesion.bind.dialect.name if sesion.bind is not None else "sqlite"
     if dialecto == "sqlite":
         async with _obtener_candado_sqlite():
+            # Descarta cualquier snapshot de lectura previa (p. ej. Depends(obtener_usuario_actual))
+            # para leer siempre el estado más reciente ya confirmado en SQLite WAL.
+            if not sesion.new and not sesion.dirty and not sesion.deleted:
+                if sesion.in_transaction():
+                    await sesion.rollback()
+                sesion.expire_all()
             yield
     else:
         yield
