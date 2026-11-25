@@ -15,17 +15,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioSalidas
 import mx.buap.stu.data.RepositorioSalidasMemoria
 import mx.buap.stu.data.RepositorioUsuario
 import mx.buap.stu.data.RepositorioUsuarioMemoria
+import mx.buap.stu.ui.screens.DialogoConfiguracionServidor
+import mx.buap.stu.ui.screens.PantallaEstadoPagos
 import mx.buap.stu.ui.screens.PantallaIngreso
 import mx.buap.stu.ui.screens.PantallaInicioStu
+import mx.buap.stu.ui.screens.PantallaMisBoletos
+import mx.buap.stu.ui.screens.PantallaRecargaPasajes
 import mx.buap.stu.ui.screens.PantallaRegistro
 import mx.buap.stu.ui.screens.PantallaRutasSalidas
 import mx.buap.stu.ui.theme.TemaStu
+import mx.buap.stu.ui.viewmodels.BoletosViewModel
 import mx.buap.stu.ui.viewmodels.IngresoViewModel
 import mx.buap.stu.ui.viewmodels.InicioViewModel
+import mx.buap.stu.ui.viewmodels.PagosViewModel
 import mx.buap.stu.ui.viewmodels.RegistroViewModel
 import mx.buap.stu.ui.viewmodels.RutasViewModel
 
@@ -34,6 +41,9 @@ object DestinosStu {
     const val REGISTRO = "registro"
     const val INICIO = "inicio"
     const val RUTAS = "rutas"
+    const val RECARGA = "recarga"
+    const val PAGOS = "pagos"
+    const val BOLETOS = "boletos"
 }
 
 private data class DatosRegistroIniciales(
@@ -44,23 +54,35 @@ private data class DatosRegistroIniciales(
 
 /**
  * Grafo central de navegación con Navigation Compose.
- * Controla el flujo animado entre Ingreso, Registro, Inicio STU y Rutas y Salidas con persistencia compartida.
+ * Conecta Ingreso, Registro, Inicio STU, Recarga SPEI, Estado de Pagos, Rutas y Mis Boletos QR.
  */
 @Composable
 fun NavegacionApp(
     repositorio: RepositorioUsuario,
-    repositorioSalidas: RepositorioSalidas = remember { RepositorioSalidasMemoria() }
+    repositorioSalidas: RepositorioSalidas = remember { RepositorioSalidasMemoria() },
+    controladorRed: ControladorRedStu? = null
 ) {
     val navController = rememberNavController()
     var datosPrecargadosRegistro by remember { mutableStateOf(DatosRegistroIniciales()) }
+    var mostrarDialogoServidor by remember { mutableStateOf(false) }
 
-    // El ViewModel de Ingreso se mantiene a nivel del grafo de navegación
-    // para retener el estado al transitar hacia Registro y volver con éxito (Flujo B).
     val ingresoViewModel: IngresoViewModel = viewModel(
-        factory = IngresoViewModel.Factory(repositorio)
+        factory = IngresoViewModel.Factory(repositorio, controladorRed)
     )
     val inicioViewModel: InicioViewModel = viewModel(
-        factory = InicioViewModel.Factory(repositorio)
+        factory = InicioViewModel.Factory(repositorio, controladorRed)
+    )
+    val pagosViewModel: PagosViewModel = viewModel(
+        factory = PagosViewModel.Factory(
+            controladorRed = controladorRed,
+            onSaldoActualizado = { nuevoSaldo -> inicioViewModel.aplicarNuevoSaldo(nuevoSaldo) }
+        )
+    )
+    val boletosViewModel: BoletosViewModel = viewModel(
+        factory = BoletosViewModel.Factory(
+            controladorRed = controladorRed,
+            onSaldoActualizado = { nuevoSaldo -> inicioViewModel.aplicarNuevoSaldo(nuevoSaldo) }
+        )
     )
 
     NavHost(
@@ -117,6 +139,12 @@ fun NavegacionApp(
                     navController.navigate(DestinosStu.REGISTRO) {
                         launchSingleTop = true
                     }
+                },
+                controladorRed = controladorRed,
+                onAbrirConfigServidor = if (controladorRed != null) {
+                    { mostrarDialogoServidor = true }
+                } else {
+                    null
                 }
             )
         }
@@ -149,7 +177,7 @@ fun NavegacionApp(
             }
         ) {
             val registroViewModel: RegistroViewModel = viewModel(
-                factory = RegistroViewModel.Factory(repositorio)
+                factory = RegistroViewModel.Factory(repositorio, controladorRed)
             )
 
             LaunchedEffect(datosPrecargadosRegistro) {
@@ -164,7 +192,6 @@ fun NavegacionApp(
                 viewModel = registroViewModel,
                 onRegistroExitoso = { nuevoUsuario ->
                     datosPrecargadosRegistro = DatosRegistroIniciales()
-                    // Flujo B: Retornar a Login con credenciales listas y aviso de éxito
                     ingresoViewModel.aplicarRegistroExitoso(nuevoUsuario)
                     navController.popBackStack(DestinosStu.INGRESO, inclusive = false)
                 },
@@ -198,17 +225,22 @@ fun NavegacionApp(
                 ) + fadeOut(animationSpec = tween(350))
             }
         ) {
+            LaunchedEffect(Unit) {
+                controladorRed?.reportarPantalla("Inicio STU")
+                inicioViewModel.actualizarSaldoDesdeServidor()
+            }
+
             PantallaInicioStu(
                 viewModel = inicioViewModel,
                 onIrARecargar = {
-                    inicioViewModel.mostrarAvisoModulo(
-                        "El módulo \"Recargar pasajes\" (SPEI / CoDi) se habilitará en el siguiente sprint (HU-03 / HU-04)."
-                    )
+                    navController.navigate(DestinosStu.RECARGA) {
+                        launchSingleTop = true
+                    }
                 },
                 onIrAEstadoPagos = {
-                    inicioViewModel.mostrarAvisoModulo(
-                        "El módulo \"Estado de mis pagos\" se habilitará en el siguiente sprint (HU-05)."
-                    )
+                    navController.navigate(DestinosStu.PAGOS) {
+                        launchSingleTop = true
+                    }
                 },
                 onIrARutas = {
                     navController.navigate(DestinosStu.RUTAS) {
@@ -216,15 +248,21 @@ fun NavegacionApp(
                     }
                 },
                 onIrABoletos = {
-                    inicioViewModel.mostrarAvisoModulo(
-                        "El módulo \"Mis boletos\" (QR vigente) se habilitará en el siguiente sprint (HU-07 / HU-09 / HU-10)."
-                    )
+                    navController.navigate(DestinosStu.BOLETOS) {
+                        launchSingleTop = true
+                    }
                 },
                 onCerrarSesion = {
                     inicioViewModel.limpiarSesion()
                     navController.navigate(DestinosStu.INGRESO) {
                         popUpTo(0) { inclusive = true }
                     }
+                },
+                controladorRed = controladorRed,
+                onAbrirConfigServidor = if (controladorRed != null) {
+                    { mostrarDialogoServidor = true }
+                } else {
+                    null
                 }
             )
         }
@@ -258,8 +296,15 @@ fun NavegacionApp(
         ) {
             val usuarioActual = inicioViewModel.usuarioActual
             if (usuarioActual != null) {
+                LaunchedEffect(Unit) {
+                    controladorRed?.reportarPantalla("Rutas y Asientos")
+                }
                 val rutasViewModel: RutasViewModel = viewModel(
-                    factory = RutasViewModel.Factory(repositorioSalidas)
+                    factory = RutasViewModel.Factory(
+                        repositorioSalidas = repositorioSalidas,
+                        controladorRed = controladorRed,
+                        onSaldoActualizado = { nuevoSaldo -> inicioViewModel.aplicarNuevoSaldo(nuevoSaldo) }
+                    )
                 )
                 PantallaRutasSalidas(
                     usuario = usuarioActual,
@@ -268,14 +313,92 @@ fun NavegacionApp(
                         navController.popBackStack(DestinosStu.INICIO, inclusive = false)
                     },
                     onIrARecargar = {
-                        navController.popBackStack(DestinosStu.INICIO, inclusive = false)
-                        inicioViewModel.mostrarAvisoModulo(
-                            "El módulo \"Recargar pasajes\" (SPEI / CoDi) se habilitará en el siguiente sprint (HU-03 / HU-04)."
-                        )
+                        navController.navigate(DestinosStu.RECARGA) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onVerMisBoletos = if (controladorRed?.esModoServidor == true) {
+                        {
+                            navController.navigate(DestinosStu.BOLETOS) {
+                                launchSingleTop = true
+                            }
+                        }
+                    } else {
+                        null
                     }
                 )
             }
         }
+
+        composable(route = DestinosStu.RECARGA) {
+            val usuarioActual = inicioViewModel.usuarioActual
+            if (usuarioActual != null) {
+                LaunchedEffect(Unit) {
+                    controladorRed?.reportarPantalla("Recargar Pasajes SPEI")
+                }
+                PantallaRecargaPasajes(
+                    usuario = usuarioActual,
+                    viewModel = pagosViewModel,
+                    onVolverInicio = {
+                        navController.popBackStack(DestinosStu.INICIO, inclusive = false)
+                    },
+                    onIrAEstadoPagos = {
+                        navController.navigate(DestinosStu.PAGOS) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        }
+
+        composable(route = DestinosStu.PAGOS) {
+            val usuarioActual = inicioViewModel.usuarioActual
+            if (usuarioActual != null) {
+                LaunchedEffect(Unit) {
+                    controladorRed?.reportarPantalla("Estado de Pagos")
+                }
+                PantallaEstadoPagos(
+                    usuario = usuarioActual,
+                    viewModel = pagosViewModel,
+                    onVolverInicio = {
+                        navController.popBackStack(DestinosStu.INICIO, inclusive = false)
+                    },
+                    onIrARecargar = {
+                        navController.navigate(DestinosStu.RECARGA) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        }
+
+        composable(route = DestinosStu.BOLETOS) {
+            val usuarioActual = inicioViewModel.usuarioActual
+            if (usuarioActual != null) {
+                LaunchedEffect(Unit) {
+                    controladorRed?.reportarPantalla("Mis Boletos QR")
+                }
+                PantallaMisBoletos(
+                    usuario = usuarioActual,
+                    viewModel = boletosViewModel,
+                    onVolverInicio = {
+                        navController.popBackStack(DestinosStu.INICIO, inclusive = false)
+                    },
+                    onIrARutas = {
+                        navController.navigate(DestinosStu.RUTAS) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    if (mostrarDialogoServidor && controladorRed != null) {
+        DialogoConfiguracionServidor(
+            controladorRed = controladorRed,
+            onCerrar = { mostrarDialogoServidor = false }
+        )
     }
 }
 

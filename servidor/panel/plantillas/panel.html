@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ titulo }}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23003B5C'/%3E%3Ctext x='32' y='40' font-family='Arial' font-size='22' font-weight='bold' text-anchor='middle' fill='%2300B5E2'%3ESTU%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/estaticos/css/panel.css" />
+</head>
+<body>
+  <div id="pantalla-acceso" class="pantalla-acceso">
+    <div class="tarjeta-acceso">
+      <div class="marca" style="margin-bottom:14px;">
+        <div class="insignia-marca">STU</div>
+        <div>
+          <h2 style="margin:0; color:var(--buap-marino); font-size:1.1rem;">Acceso Administrativo STU BUAP</h2>
+          <p style="margin:2px 0 0; font-size:0.8rem; color:var(--texto-secundario);">Inicia sesión con tu cuenta autorizada para operar el panel</p>
+        </div>
+      </div>
+      <form id="formulario-acceso-admin" style="display:grid; gap:10px;">
+        <div class="campo">
+          <label for="acceso-correo">Correo institucional</label>
+          <input id="acceso-correo" type="email" value="admin.stu@correo.buap.mx" required autocomplete="username" />
+        </div>
+        <div class="campo">
+          <label for="acceso-matricula">Matrícula / ID personal</label>
+          <input id="acceso-matricula" type="text" value="999000111" required />
+        </div>
+        <div class="campo">
+          <label for="acceso-contrasena">Contraseña</label>
+          <input id="acceso-contrasena" type="password" placeholder="Ingresa tu contraseña de administrador" required autocomplete="current-password" />
+        </div>
+        <div id="alerta-acceso" style="display:none;"></div>
+        <button type="submit" class="boton-primario" style="justify-content:center; padding:10px;">Ingresar al Panel</button>
+      </form>
+    </div>
+  </div>
+
+  <header class="barra-superior">
+    <div class="marca">
+      <div class="insignia-marca">STU</div>
+      <div>
+        <h1>STU BUAP — Panel Operativo</h1>
+        <p>Sistema de Transporte Universitario · Control de Rutas, Dispositivos, Conciliación SPEI y Abordaje QR</p>
+      </div>
+    </div>
+    <div class="acciones-barra">
+      <span id="insignia-dispositivos" class="estado-conexion">Dispositivos: 0</span>
+      <span id="estado-conexion" class="estado-conexion">● Sin sesión</span>
+      <a class="boton-enlace boton-celeste" href="/docs" target="_blank" rel="noopener noreferrer">Documentación API</a>
+      <button id="btn-cerrar-sesion" type="button" class="boton-error boton-chico" style="display:none;">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <div class="disposicion-panel" id="contenido-panel" style="display:none;">
+    <aside class="barra-lateral" aria-label="Navegación de módulos">
+      <div class="titulo-menu">Módulos del Servidor</div>
+      <nav class="menu-lateral">
+        <button type="button" class="boton-nav activo" data-vista="resumen">1. Resumen General</button>
+        <button type="button" class="boton-nav" data-vista="rutas">2. Rutas y Horarios</button>
+        <button type="button" class="boton-nav" data-vista="pagos">3. Pagos y Conciliación</button>
+        <button type="button" class="boton-nav" data-vista="abordaje">4. Abordaje QR y Boletos</button>
+        <button type="button" class="boton-nav" data-vista="dispositivos">5. Dispositivos y Padrón</button>
+        <button type="button" class="boton-nav" data-vista="sistema">6. Políticas y Sistema</button>
+      </nav>
+      <div class="nota-lateral">
+        <strong>Separación de Roles</strong>
+        <p>Los alumnos reservan, pagan y modifican sus viajes exclusivamente desde la app móvil. Desde este panel el STU administra rutas, horarios, conciliación y validación QR.</p>
+      </div>
+    </aside>
+
+    <main class="area-vistas">
+      <!-- VISTA 1: RESUMEN GENERAL -->
+      <section class="vista-panel" id="vista-resumen">
+        <div class="encabezado-vista">
+          <div>
+            <h2>Resumen General en Vivo</h2>
+            <p class="subtexto">Estado operativo de la flota STU BUAP, dispositivos conectados y flujo de eventos.</p>
+          </div>
+          <span class="etiqueta-modulo">Tiempo Real</span>
+        </div>
+
+        <section class="cuadricula-indicadores">
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Dispositivos Conectados</div>
+            <div class="valor-indicador" id="ind-dispositivos">0</div>
+            <div class="subtexto" id="ind-dispositivos-desglose">0 celulares · 0 paneles</div>
+          </div>
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Rutas Operativas</div>
+            <div class="valor-indicador" id="ind-rutas-activas">0</div>
+            <div class="subtexto" id="ind-rutas-suspendidas">0 suspendidas</div>
+          </div>
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Recargas SPEI</div>
+            <div class="valor-indicador" id="ind-pagos-ok">0</div>
+            <div class="subtexto" id="ind-recaudacion">$0.00 MXN</div>
+          </div>
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Boletos Vigentes</div>
+            <div class="valor-indicador" id="ind-boletos-activos">0</div>
+            <div class="subtexto" id="ind-boletos-usados">0 abordados</div>
+          </div>
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Cambios y Cancelaciones</div>
+            <div class="valor-indicador" id="ind-cambios">0</div>
+            <div class="subtexto" id="ind-cancelaciones">0 pasajes devueltos</div>
+          </div>
+          <div class="tarjeta-indicador">
+            <div class="etiqueta-indicador">Abordajes OK / Rech.</div>
+            <div class="valor-indicador" id="ind-abordajes">0 / 0</div>
+            <div class="subtexto" id="ind-estudiantes">0 estudiantes en padrón</div>
+          </div>
+        </section>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-6">
+            <div class="encabezado-tarjeta">
+              <h3>Ocupación por Ruta</h3>
+              <span class="etiqueta-modulo">Cupo actual</span>
+            </div>
+            <div id="resumen-ocupacion-rutas" class="lista-barras-ruta"></div>
+          </div>
+          <div class="tarjeta col-6">
+            <div class="encabezado-tarjeta">
+              <h3>Actividad del Servidor en Vivo</h3>
+              <span class="etiqueta-modulo">WebSocket</span>
+            </div>
+            <div id="flujo-eventos" class="flujo-eventos"></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VISTA 2: RUTAS Y HORARIOS -->
+      <section class="vista-panel" id="vista-rutas" hidden>
+        <div class="encabezado-vista">
+          <div>
+            <h2>Rutas, Horarios y Mapa de 36 Asientos</h2>
+            <p class="subtexto">Crea, activa o suspende rutas; agrega salidas y consulta la ocupación en tiempo real de cada autobús.</p>
+          </div>
+          <span class="etiqueta-modulo">Flota STU</span>
+        </div>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-6">
+            <div class="encabezado-tarjeta">
+              <h3>Catálogo de Rutas STU</h3>
+              <span class="etiqueta-modulo">Activar / Suspender</span>
+            </div>
+
+            <details class="panel-nuevo-horario">
+              <summary>+ Crear nueva ruta STU</summary>
+              <form id="formulario-nueva-ruta" class="fila-formulario" style="margin-top:10px; margin-bottom:0;">
+                <div class="campo" style="min-width:110px;">
+                  <label for="campo-ruta-id">Código de ruta</label>
+                  <input id="campo-ruta-id" type="text" placeholder="CU-Valsequillo" pattern="[A-Za-z0-9_-]+" required />
+                </div>
+                <div class="campo" style="min-width:130px;">
+                  <label for="campo-ruta-nombre">Nombre visible</label>
+                  <input id="campo-ruta-nombre" type="text" placeholder="CU -> Valsequillo" required />
+                </div>
+                <div class="campo" style="min-width:120px;">
+                  <label for="campo-ruta-origen">Origen</label>
+                  <input id="campo-ruta-origen" type="text" placeholder="Ciudad Universitaria" required />
+                </div>
+                <div class="campo" style="min-width:120px;">
+                  <label for="campo-ruta-destino">Destino</label>
+                  <input id="campo-ruta-destino" type="text" placeholder="Valsequillo" required />
+                </div>
+                <button type="submit" class="boton-primario">Crear ruta</button>
+              </form>
+            </details>
+
+            <div id="alerta-rutas" style="display:none; margin-bottom:10px;"></div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ruta / Trayecto</th>
+                    <th>Salidas / Boletos</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-rutas"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="tarjeta col-6">
+            <div class="encabezado-tarjeta">
+              <h3>Horarios y Mapa 2+2 de 36 Asientos</h3>
+              <span id="estado-ruta-seleccionada" class="etiqueta-modulo">En vivo</span>
+            </div>
+
+            <div class="fila-formulario">
+              <div class="campo">
+                <label for="sel-ruta">Ruta seleccionada</label>
+                <select id="sel-ruta"></select>
+              </div>
+            </div>
+
+            <div id="lista-salidas" class="lista-salidas"></div>
+            <div id="alerta-salidas" style="display:none; margin-bottom:10px;"></div>
+
+            <details class="panel-nuevo-horario">
+              <summary>+ Agregar nuevo horario a esta ruta</summary>
+              <form id="formulario-nueva-salida" class="fila-formulario" style="margin-top:10px; margin-bottom:0;">
+                <div class="campo" style="min-width:105px;">
+                  <label for="campo-nueva-hora">Hora (ej. 17:30)</label>
+                  <input id="campo-nueva-hora" type="text" placeholder="17:30" required />
+                </div>
+                <div class="campo" style="min-width:110px;">
+                  <label for="campo-nuevo-anden">Andén</label>
+                  <input id="campo-nuevo-anden" type="text" value="Andén 3" required />
+                </div>
+                <div class="campo" style="min-width:120px;">
+                  <label for="sel-nuevo-estado">Estado inicial</label>
+                  <select id="sel-nuevo-estado">
+                    <option value="DISPONIBLE">DISPONIBLE</option>
+                    <option value="PROXIMO">PROXIMO</option>
+                  </select>
+                </div>
+                <div class="campo" style="min-width:170px;">
+                  <label for="campo-nueva-fecha">Fecha/hora exacta (opcional)</label>
+                  <input id="campo-nueva-fecha" type="datetime-local" />
+                </div>
+                <button type="submit" class="boton-celeste">Agregar horario</button>
+              </form>
+            </details>
+
+            <div class="caja-autobus">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <strong id="titulo-autobus">Selecciona una salida</strong>
+                <div class="leyenda-asientos">
+                  <span><i class="punto libre"></i>Libre</span>
+                  <span><i class="punto ocupado"></i>Ocupado</span>
+                </div>
+              </div>
+              <div id="cuadricula-autobus" class="cuadricula-autobus"></div>
+              <div id="detalle-asiento" class="detalle-asiento">Haz clic en un asiento ocupado para ver la matrícula del estudiante asignado.</div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VISTA 3: PAGOS Y CONCILIACIÓN -->
+      <section class="vista-panel" id="vista-pagos" hidden>
+        <div class="encabezado-vista">
+          <div>
+            <h2>Pagos y Conciliación Bancaria</h2>
+            <p class="subtexto">Las órdenes de recarga las crean los alumnos en su celular. Aquí confirmas o rechazas transferencias SPEI/CoDi pendientes.</p>
+          </div>
+          <button id="btn-exportar-pagos-csv" type="button" class="boton-celeste">Exportar Pagos CSV</button>
+        </div>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-7">
+            <div class="encabezado-tarjeta">
+              <h3>Bandeja de Órdenes SPEI / CoDi</h3>
+              <div class="fila-filtro">
+                <label for="filtro-estado-pagos" class="subtexto">Filtrar:</label>
+                <select id="filtro-estado-pagos">
+                  <option value="TODOS">Todas</option>
+                  <option value="PENDIENTE">Pendientes</option>
+                  <option value="CONFIRMADO">Confirmadas</option>
+                  <option value="RECHAZADO">Rechazadas</option>
+                </select>
+              </div>
+            </div>
+            <div id="alerta-pagos" style="display:none; margin-bottom:10px;"></div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Matrícula / Referencia</th>
+                    <th>Pasajes / Total</th>
+                    <th>Estado</th>
+                    <th>Conciliación</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-pagos"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="tarjeta col-5">
+            <div class="encabezado-tarjeta">
+              <h3>Libro Mayor de Movimientos</h3>
+              <span class="etiqueta-modulo">Auditoría</span>
+            </div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Estudiante / Tipo</th>
+                    <th>Variación</th>
+                    <th>Saldo</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-movimientos"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VISTA 4: ABORDAJE QR Y BOLETOS -->
+      <section class="vista-panel" id="vista-abordaje" hidden>
+        <div class="encabezado-vista">
+          <div>
+            <h2>Terminal de Abordaje QR y Auditoría de Boletos</h2>
+            <p class="subtexto">Valida boletos de un solo uso al abordar. Los cambios y cancelaciones voluntarias los realiza el estudiante desde su app.</p>
+          </div>
+          <button id="btn-exportar-boletos-csv" type="button" class="boton-celeste">Exportar Boletos CSV</button>
+        </div>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-5">
+            <div class="encabezado-tarjeta">
+              <h3>Terminal Validadora de Abordaje</h3>
+              <span class="etiqueta-modulo">Control de acceso</span>
+            </div>
+            <div class="fila-formulario">
+              <div class="campo">
+                <label for="campo-qr-abordaje">Código QR del boleto (o usa "Inspeccionar QR" en la tabla)</label>
+                <input id="campo-qr-abordaje" class="codigo-mono" placeholder="STU1.<boleto_id>.<salida_id>.<version>.<firma>" />
+              </div>
+              <button id="btn-validar-qr" type="button" class="boton-exito">Validar Abordaje</button>
+            </div>
+            <div id="alerta-abordaje" style="display:none;"></div>
+
+            <div id="caja-vista-qr" class="caja-qr" style="display:none;">
+              <img id="imagen-qr" alt="Código QR del Boleto STU" />
+              <div style="flex:1; min-width: 200px;">
+                <strong id="datos-qr"></strong>
+                <div id="texto-codigo-qr" class="codigo-mono" style="margin: 6px 0;"></div>
+                <button id="btn-guardar-qr" class="boton-neutro boton-chico" type="button">Guardar copia para prueba de reuso</button>
+                <div id="lista-qr-guardados" style="margin-top:6px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tarjeta col-7">
+            <div class="encabezado-tarjeta">
+              <h3>Auditoría de Boletos Emitidos</h3>
+              <span class="etiqueta-modulo">Solo lectura operativa</span>
+            </div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Estudiante</th>
+                    <th>Viaje / Asiento / Versión</th>
+                    <th>Estado</th>
+                    <th>Inspección</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-boletos"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VISTA 5: DISPOSITIVOS Y PADRÓN -->
+      <section class="vista-panel" id="vista-dispositivos" hidden>
+        <div class="encabezado-vista">
+          <div>
+            <h2>Dispositivos Conectados y Padrón Estudiantil</h2>
+            <p class="subtexto">Supervisa en tiempo real qué celulares y paneles están conectados (Local o Internet) y gestiona el acceso de cuentas.</p>
+          </div>
+          <button id="btn-refrescar-dispositivos" type="button" class="boton-neutro">Actualizar lista</button>
+        </div>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-12">
+            <div class="encabezado-tarjeta">
+              <h3>Dispositivos Conectados Ahora</h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <span class="insignia DISPONIBLE" id="disp-total">Total: 0</span>
+                <span class="insignia UTILIZADO" id="disp-estudiantes">Celulares App: 0</span>
+                <span class="insignia PROXIMO" id="disp-paneles">Paneles Web: 0</span>
+              </div>
+            </div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tipo / Canal</th>
+                    <th>Usuario / Matrícula</th>
+                    <th>Modelo / Agente</th>
+                    <th>Red / Origen</th>
+                    <th>Pantalla / Última actividad</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-dispositivos"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="tarjeta col-12">
+            <div class="encabezado-tarjeta">
+              <h3>Padrón de Estudiantes Registrados</h3>
+              <div class="fila-filtro">
+                <input id="buscador-estudiantes" type="search" placeholder="Buscar por matrícula, nombre o correo..." />
+              </div>
+            </div>
+            <div id="alerta-estudiantes" style="display:none; margin-bottom:10px;"></div>
+            <div class="contenedor-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Matrícula / Nombre</th>
+                    <th>Correo institucional</th>
+                    <th>Pasajes</th>
+                    <th>Estado cuenta</th>
+                    <th>Control de acceso</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-estudiantes"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VISTA 6: POLÍTICAS Y SISTEMA -->
+      <section class="vista-panel" id="vista-sistema" hidden>
+        <div class="encabezado-vista">
+          <div>
+            <h2>Políticas Operativas y Mantenimiento del Sistema</h2>
+            <p class="subtexto">Ajusta reglas de tarifa, tiempos límite para cambios o cancelaciones y herramientas de demostración.</p>
+          </div>
+          <span class="etiqueta-modulo">Configuración</span>
+        </div>
+
+        <section class="cuadricula-principal">
+          <div class="tarjeta col-12">
+            <div class="encabezado-tarjeta">
+              <h3>Políticas Operativas STU</h3>
+              <span class="etiqueta-modulo">Vigencia inmediata</span>
+            </div>
+            <form id="formulario-politicas" class="fila-formulario">
+              <div class="campo"><label for="pol-precio">Precio pasaje (MXN)</label><input id="pol-precio" type="number" step="0.5" min="1" /></div>
+              <div class="campo"><label for="pol-max-recarga">Máx. pasajes recarga</label><input id="pol-max-recarga" type="number" min="1" /></div>
+              <div class="campo"><label for="pol-min-cambio">Min. anticipación cambio</label><input id="pol-min-cambio" type="number" min="0" /></div>
+              <div class="campo"><label for="pol-min-cancel">Min. anticipación cancelación</label><input id="pol-min-cancel" type="number" min="0" /></div>
+              <div class="campo"><label for="pol-max-cambios">Máx. cambios por boleto</label><input id="pol-max-cambios" type="number" min="0" /></div>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-misma-ruta" type="checkbox" /> Cambio misma ruta</label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-spei" type="checkbox" /> SPEI activo</label>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem;"><input id="pol-codi" type="checkbox" /> CoDi activo</label>
+              <button type="submit" class="boton-primario">Guardar Políticas</button>
+            </form>
+            <div id="alerta-politicas" style="display:none;"></div>
+          </div>
+
+          <div class="tarjeta col-12">
+            <div class="encabezado-tarjeta">
+              <h3>Mantenimiento de Base de Datos (Modo Demostración)</h3>
+              <span class="etiqueta-modulo">Uso controlado</span>
+            </div>
+            <p class="subtexto" style="margin-top:0;">
+              Restaura rutas, salidas, cuentas iniciales y saldos de prueba a su estado original en caso de requerir una nueva exposición en clase.
+            </p>
+            <button id="btn-reiniciar-demo" type="button" class="boton-aviso">Reiniciar datos de demostración</button>
+            <div id="alerta-sistema" style="display:none;"></div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="fondo-modal" class="fondo-modal">
+    <div class="tarjeta-modal">
+      <h3 id="titulo-modal" style="margin-top:0; color:var(--buap-marino);"></h3>
+      <div id="cuerpo-modal"></div>
+      <div id="acciones-modal" style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <script src="/estaticos/js/api_panel.js"></script>
+  <script src="/estaticos/js/vista_rutas.js"></script>
+  <script src="/estaticos/js/vista_operacion.js"></script>
+  <script src="/estaticos/js/principal_panel.js"></script>
+</body>
+</html>

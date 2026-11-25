@@ -5,7 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import mx.buap.stu.data.BoletoStu
+import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioSalidas
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.rutas.ReservaSalida
@@ -17,11 +21,29 @@ import mx.buap.stu.rutas.SalidaAutobus
  * Controlador MVVM reactivo para el flujo desplegable por pasos de rutas, horarios, mapa de 36 asientos y reserva (HU-06).
  */
 class RutasViewModel(
-    private val repositorioSalidas: RepositorioSalidas
+    private val repositorioSalidas: RepositorioSalidas,
+    private val controladorRed: ControladorRedStu? = null,
+    private val onSaldoActualizado: (Int) -> Unit = {}
 ) : ViewModel() {
 
-    val salidasFlow: StateFlow<List<SalidaAutobus>> = repositorioSalidas.salidasFlow
-    val rutas: List<RutaStu> = repositorioSalidas.obtenerRutas()
+    private val modoServidor: Boolean
+        get() = controladorRed?.esModoServidor == true
+
+    val salidasFlow: StateFlow<List<SalidaAutobus>> =
+        if (modoServidor && controladorRed != null) {
+            controladorRed.salidasRemotas
+        } else {
+            repositorioSalidas.salidasFlow
+        }
+
+    var rutas by mutableStateOf(
+        if (modoServidor && controladorRed != null) {
+            controladorRed.rutasRemotas.value
+        } else {
+            repositorioSalidas.obtenerRutas()
+        }
+    )
+        private set
 
     var rutaSeleccionada by mutableStateOf(
         rutas.firstOrNull()
@@ -57,6 +79,9 @@ class RutasViewModel(
     var reservaConfirmada by mutableStateOf<ReservaSalida?>(null)
         private set
 
+    var ultimoBoletoEmitido by mutableStateOf<BoletoStu?>(null)
+        private set
+
     var mensajeResultado by mutableStateOf<String?>(null)
         private set
 
@@ -66,8 +91,43 @@ class RutasViewModel(
     var mostrarAccionRecarga by mutableStateOf(false)
         private set
 
+    var cargando by mutableStateOf(false)
+        private set
+
     init {
-        sincronizarDesdeFlujo(repositorioSalidas.salidasFlow.value)
+        sincronizarDesdeFlujo(salidasFlow.value)
+        if (modoServidor && controladorRed != null) {
+            viewModelScope.launch {
+                controladorRed.rutasRemotas.collect { rutasNuevas ->
+                    if (rutasNuevas.isNotEmpty()) {
+                        rutas = rutasNuevas
+                        val vigente = rutasNuevas.firstOrNull { it.id == rutaSeleccionada.id }
+                        if (vigente != null) {
+                            rutaSeleccionada = vigente
+                        } else if (!rutaElegidaPorUsuario) {
+                            rutaSeleccionada = rutasNuevas.first()
+                        }
+                    }
+                }
+            }
+            refrescarDesdeServidor(controladorRed.sesion.usuarioActual?.matricula)
+        }
+    }
+
+    fun refrescarDesdeServidor(matriculaActual: String?) {
+        val red = controladorRed ?: return
+        if (!red.esModoServidor) return
+        viewModelScope.launch {
+            cargando = true
+            val res = red.refrescarRutasYSalidas(matriculaActual)
+            cargando = false
+            res.onFailure { error ->
+                if (mensajeResultado == null) {
+                    mensajeResultado = error.message ?: "No se pudieron actualizar las rutas del servidor"
+                    esErrorResultado = true
+                }
+            }
+        }
     }
 
     /**
@@ -92,9 +152,6 @@ class RutasViewModel(
         actualizarReservaDeSalida(salidaVigente, matriculaActual)
     }
 
-    /**
-     * Abre o cierra el selector desplegable de rutas; mientras está abierto oculta el mapa de asientos.
-     */
     fun alternarSelectorRuta() {
         selectorRutaDesplegado = !selectorRutaDesplegado
         if (selectorRutaDesplegado) {
@@ -102,9 +159,6 @@ class RutasViewModel(
         }
     }
 
-    /**
-     * Abre o cierra el selector desplegable de horarios de la ruta elegida; mientras está abierto oculta el mapa.
-     */
     fun alternarSelectorHorario() {
         if (!rutaElegidaPorUsuario) return
         selectorHorarioDesplegado = !selectorHorarioDesplegado
@@ -113,9 +167,6 @@ class RutasViewModel(
         }
     }
 
-    /**
-     * Selecciona una ruta del catálogo, cierra el desplegable de rutas y abre la elección de horarios sin mostrar aún el mapa.
-     */
     fun seleccionarRuta(
         rutaId: String,
         matriculaActual: String? = null
@@ -127,13 +178,11 @@ class RutasViewModel(
         horarioElegidoPorUsuario = false
         selectorHorarioDesplegado = true
         salidaSeleccionada = null
+        ultimoBoletoEmitido = null
         limpiarMensajeResultado()
-        sincronizarDesdeFlujo(repositorioSalidas.salidasFlow.value, matriculaActual)
+        sincronizarDesdeFlujo(salidasFlow.value, matriculaActual)
     }
 
-    /**
-     * Selecciona un horario específico de la ruta activa, pliega la lista de horarios y habilita el mapa de 36 asientos.
-     */
     fun seleccionarSalida(
         salidaId: String,
         matriculaActual: String? = null
@@ -144,6 +193,7 @@ class RutasViewModel(
         selectorRutaDesplegado = false
         selectorHorarioDesplegado = false
         salidaSeleccionada = salidaEncontrada
+        ultimoBoletoEmitido = null
         limpiarMensajeResultado()
         actualizarReservaDeSalida(salidaEncontrada, matriculaActual)
     }
@@ -161,6 +211,30 @@ class RutasViewModel(
                 esErrorResultado = true
                 mostrarAccionRecarga = false
             }
+
+        if (modoServidor && controladorRed != null) {
+            if (cargando) {
+                return ResultadoReservaSalida(ok = false, mensaje = "Procesando reservación...")
+            }
+            cargando = true
+            limpiarMensajeResultado()
+            viewModelScope.launch {
+                val resp = controladorRed.api.reservarBoleto(salidaActual.id, usuario.matricula)
+                cargando = false
+                mensajeResultado = resp.resultado.mensaje
+                esErrorResultado = !resp.resultado.ok
+                mostrarAccionRecarga = resp.resultado.redirigirARecarga
+                if (resp.resultado.ok) {
+                    ultimoBoletoEmitido = resp.boleto
+                    resp.pasajesDisponibles?.let { onSaldoActualizado(it) }
+                    controladorRed.refrescarRutasYSalidas(usuario.matricula)
+                    if (resp.resultado.reserva != null) {
+                        reservaConfirmada = resp.resultado.reserva
+                    }
+                }
+            }
+            return ResultadoReservaSalida(ok = true, mensaje = "Confirmando salida en el servidor...")
+        }
 
         val resultado = repositorioSalidas.confirmarReserva(usuario, salidaActual.id)
         mensajeResultado = resultado.mensaje
@@ -205,12 +279,14 @@ class RutasViewModel(
     }
 
     class Factory(
-        private val repositorioSalidas: RepositorioSalidas
+        private val repositorioSalidas: RepositorioSalidas,
+        private val controladorRed: ControladorRedStu? = null,
+        private val onSaldoActualizado: (Int) -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(RutasViewModel::class.java)) {
-                return RutasViewModel(repositorioSalidas) as T
+                return RutasViewModel(repositorioSalidas, controladorRed, onSaldoActualizado) as T
             }
             throw IllegalArgumentException("Clase ViewModel desconocida: ${modelClass.name}")
         }

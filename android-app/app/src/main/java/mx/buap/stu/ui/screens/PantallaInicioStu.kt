@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioUsuarioMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.saldo.EvaluadorSaldo
@@ -36,7 +39,9 @@ fun PantallaInicioStu(
     onIrAEstadoPagos: () -> Unit = {},
     onIrARutas: () -> Unit = {},
     onIrABoletos: () -> Unit = {},
-    onCerrarSesion: () -> Unit
+    onCerrarSesion: () -> Unit,
+    controladorRed: ControladorRedStu? = null,
+    onAbrirConfigServidor: (() -> Unit)? = null
 ) {
     val usuario = viewModel.usuarioActual ?: return
     val estadoSaldo = viewModel.estadoSaldo ?: EvaluadorSaldo.evaluar(usuario)
@@ -55,6 +60,17 @@ fun PantallaInicioStu(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (controladorRed != null && onAbrirConfigServidor != null) {
+                val estadoConexion by controladorRed.estadoConexion.collectAsState()
+                val wsConectado by controladorRed.wsConectado.collectAsState()
+                InsigniaServidorStu(
+                    estadoConexion = estadoConexion,
+                    wsConectado = wsConectado,
+                    onClick = onAbrirConfigServidor
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             LogoCircularStu()
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -128,6 +144,25 @@ fun PantallaInicioStu(
                         esExito = estadoSaldo.puedeReservarViaje,
                         mensaje = estadoSaldo.mensajeEstado
                     )
+                    if (controladorRed?.esModoServidor == true) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        TextButton(
+                            onClick = { viewModel.actualizarSaldoDesdeServidor() },
+                            enabled = !viewModel.cargandoSaldo,
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                text = if (viewModel.cargandoSaldo) {
+                                    "Actualizando saldo..."
+                                } else {
+                                    "Actualizar saldo desde servidor"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AzulStu
+                            )
+                        }
+                    }
                 }
             }
 

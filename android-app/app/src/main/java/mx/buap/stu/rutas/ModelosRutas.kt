@@ -11,7 +11,10 @@ const val CAPACIDAD_AUTOBUS_STU = 36
 enum class EstadoSalida {
     DISPONIBLE,
     PROXIMO,
-    LLENO
+    LLENO,
+    FINALIZADA,
+    CANCELADA,
+    SUSPENDIDA
 }
 
 /**
@@ -55,7 +58,10 @@ data class SalidaAutobus(
 
     val estadoActual: EstadoSalida
         get() = when {
-            estadoBase == EstadoSalida.PROXIMO -> EstadoSalida.PROXIMO
+            estadoBase == EstadoSalida.PROXIMO ||
+                estadoBase == EstadoSalida.FINALIZADA ||
+                estadoBase == EstadoSalida.CANCELADA ||
+                estadoBase == EstadoSalida.SUSPENDIDA -> estadoBase
             estadoBase == EstadoSalida.LLENO || totalOcupados >= CAPACIDAD_AUTOBUS_STU -> EstadoSalida.LLENO
             else -> EstadoSalida.DISPONIBLE
         }

@@ -64,6 +64,8 @@ android {
                                 "Módulo de Consulta de Saldo y Pantalla Principal STU Android (HU-02 - BICEP/CORRECT)"
                             clase.endsWith("GestorSalidasTest") ->
                                 "Módulo de Consulta de Rutas, Horarios y Mapa de 36 Asientos STU Android (HU-06 - BICEP/CORRECT)"
+                            clase.endsWith("ClienteApiStuTest") ->
+                                "Cliente REST / Integración HTTP STU Android (MockWebServer)"
                             else ->
                                 "Módulo de Inicio de Sesión STU Android (HU-01 - BICEP/CORRECT)"
                         }
@@ -92,8 +94,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.okhttp)
+    implementation(libs.gson)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

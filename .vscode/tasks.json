@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Iniciar Servidor STU BUAP (Demo en Chrome)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["iniciar_servidor.py", "--sin-recarga", "--abrir"],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "DISABLE_SQLALCHEMY_CEXT_RUNTIME": "1"
+        }
+      },
+      "isBackground": true,
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Ejecutar Pruebas Automatizadas (Pytest)",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/pytest.exe",
+      "args": ["pruebas", "-v"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": "test"
+    }
+  ]
+}

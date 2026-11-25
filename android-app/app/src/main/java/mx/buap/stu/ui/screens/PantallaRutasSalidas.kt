@@ -44,7 +44,8 @@ fun PantallaRutasSalidas(
     usuario: UsuarioSTU,
     viewModel: RutasViewModel,
     onVolverInicio: () -> Unit,
-    onIrARecargar: () -> Unit
+    onIrARecargar: () -> Unit,
+    onVerMisBoletos: (() -> Unit)? = null
 ) {
     val todasLasSalidas by viewModel.salidasFlow.collectAsState()
     val estadoSaldo = EvaluadorSaldo.evaluar(usuario)
@@ -202,10 +203,29 @@ fun PantallaRutasSalidas(
 
                 viewModel.reservaConfirmada?.let { reserva ->
                     TarjetaReservaConfirmadaStu(reserva = reserva)
+                    if (onVerMisBoletos != null) {
+                        OutlinedButton(
+                            onClick = onVerMisBoletos,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .testTag("btn_ver_mi_boleto_qr"),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.5.dp, AzulOscuroStu)
+                        ) {
+                            Text(
+                                text = "Ver mi boleto QR",
+                                color = AzulOscuroStu,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
 
                 Button(
                     onClick = { viewModel.confirmarSalidaActual(usuario) },
+                    enabled = !viewModel.cargando,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -213,12 +233,27 @@ fun PantallaRutasSalidas(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
                 ) {
-                    Text(
-                        text = "Confirmar salida y asignar asiento",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (viewModel.cargando) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Procesando...",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        Text(
+                            text = "Confirmar salida y asignar asiento",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -584,6 +619,9 @@ private fun obtenerEstiloEstadoSalida(estado: EstadoSalida): Triple<String, Colo
         EstadoSalida.DISPONIBLE -> Triple("DISPONIBLE", FondoExito, TextoExito)
         EstadoSalida.PROXIMO -> Triple("PRÓXIMO", FondoEstadoProximo, TextoEstadoProximo)
         EstadoSalida.LLENO -> Triple("LLENO", FondoError, TextoError)
+        EstadoSalida.FINALIZADA -> Triple("FINALIZADA", FondoTarjetaStu, GrisTextoSecundario)
+        EstadoSalida.CANCELADA -> Triple("CANCELADA", FondoError, TextoError)
+        EstadoSalida.SUSPENDIDA -> Triple("SUSPENDIDA", FondoError, TextoError)
     }
 
 @Composable

@@ -128,9 +128,9 @@ class AplicacionStuTest {
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
-        composeTestRule.onNodeWithText(
-            "El módulo \"Recargar pasajes\" (SPEI / CoDi) se habilitará en el siguiente sprint (HU-03 / HU-04)."
-        ).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Recargar pasajes STU")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
