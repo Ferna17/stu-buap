@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.buap.stu.data.ControladorRedStu
+import mx.buap.stu.data.EstadoSaludConexion
+import mx.buap.stu.data.FaseConexionServidor
 import mx.buap.stu.network.EstadoConexionServidor
 import mx.buap.stu.network.GestorConfiguracionServidor
 import mx.buap.stu.network.ModoConexionStu
@@ -30,39 +32,47 @@ import mx.buap.stu.network.ResultadoSaludServidor
 import mx.buap.stu.ui.theme.*
 
 /**
- * Píldora compacta que muestra el modo actual de servidor (Remoto / En vivo / Local) y abre el selector.
+ * Píldora compacta que muestra el modo actual de servidor (Conectando / Conectado / En vivo / Local) y abre el selector.
  */
 @Composable
 fun InsigniaServidorStu(
     estadoConexion: EstadoConexionServidor,
     wsConectado: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    estadoSalud: EstadoSaludConexion? = null
 ) {
     val esRemoto = estadoConexion.modo == ModoConexionStu.SERVIDOR_REMOTO
+    val hostCorto = acortarUrl(estadoConexion.urlBase)
+    val fase = estadoSalud?.fase ?: FaseConexionServidor.INACTIVO
+
     val textoEstado = when {
         !esRemoto -> "Modo local (memoria) • Configurar"
-        wsConectado -> "Servidor en vivo • ${acortarUrl(estadoConexion.urlBase)}"
-        else -> "Servidor: ${acortarUrl(estadoConexion.urlBase)}"
+        wsConectado -> "Servidor en vivo • $hostCorto"
+        fase == FaseConexionServidor.CONECTADO ->
+            "Conectado (${estadoSalud?.latenciaMs ?: 1} ms) • $hostCorto"
+        fase == FaseConexionServidor.CONECTANDO ->
+            "Conectando a $hostCorto..."
+        fase == FaseConexionServidor.SIN_CONEXION ->
+            "Sin conexión • $hostCorto"
+        else -> "Servidor: $hostCorto"
     }
     val fondo = when {
         !esRemoto -> FondoTarjetaStu
-        wsConectado -> FondoExito
+        wsConectado || fase == FaseConexionServidor.CONECTADO -> FondoExito
+        fase == FaseConexionServidor.SIN_CONEXION -> FondoErrorSuave
         else -> FondoAzulSuave
-    }
-    val borde = when {
-        !esRemoto -> GrisBorde
-        wsConectado -> BordeAsientoDisponible
-        else -> BordeAzulSuave
     }
     val punto = when {
         !esRemoto -> GrisTextoSecundario
-        wsConectado -> TextoExito
+        wsConectado || fase == FaseConexionServidor.CONECTADO -> TextoExito
+        fase == FaseConexionServidor.SIN_CONEXION -> TextoError
         else -> AzulStu
     }
     val colorTexto = when {
         !esRemoto -> GrisTextoSubtitulo
-        wsConectado -> TextoExito
+        wsConectado || fase == FaseConexionServidor.CONECTADO -> TextoExito
+        fase == FaseConexionServidor.SIN_CONEXION -> TextoError
         else -> AzulOscuroStu
     }
 
@@ -76,12 +86,20 @@ fun InsigniaServidorStu(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(punto)
-        )
+        if (esRemoto && fase == FaseConexionServidor.CONECTANDO && !wsConectado) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(10.dp),
+                strokeWidth = 1.5.dp,
+                color = AzulStu
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(punto)
+            )
+        }
         Text(
             text = textoEstado,
             fontSize = 11.sp,
@@ -98,9 +116,6 @@ fun InsigniaServidorStu(
             color = AzulStu
         )
     }
-    Spacer(modifier = Modifier.height(0.dp))
-    // Mantener el borde sutil usando Card si se requiere, aquí ya queda limpio y compacto
-    if (borde == Color.Transparent) Unit
 }
 
 private fun acortarUrl(url: String): String =
@@ -176,7 +191,7 @@ fun DialogoConfiguracionServidor(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         AssistChip(
-                            onClick = { urlTexto = GestorConfiguracionServidor.URL_WIFI_EJEMPLO },
+                            onClick = { urlTexto = GestorConfiguracionServidor.URL_LAN_COMPILADA },
                             label = { Text("Wi-Fi LAN", fontSize = 11.sp) }
                         )
                         AssistChip(

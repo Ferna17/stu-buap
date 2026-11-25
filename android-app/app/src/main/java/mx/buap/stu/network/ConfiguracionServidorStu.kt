@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import mx.buap.stu.BuildConfig
 import java.util.UUID
 
 /**
@@ -41,7 +42,8 @@ class GestorConfiguracionServidor(
 
         const val URL_EMULADOR_DEFECTO = "http://10.0.2.2:8000"
         const val URL_USB_REVERSE = "http://127.0.0.1:8000"
-        const val URL_WIFI_EJEMPLO = "http://192.168.1.100:8000"
+        val URL_LAN_COMPILADA: String = normalizarUrlBase(BuildConfig.URL_SERVIDOR_DEFECTO)
+        val URL_WIFI_EJEMPLO: String = URL_LAN_COMPILADA
 
         fun normalizarUrlBase(urlCruda: String): String {
             val limpia = urlCruda.trim().trimEnd('/')
@@ -55,6 +57,36 @@ class GestorConfiguracionServidor(
                 "https://$limpia"
             } else {
                 "http://$limpia"
+            }
+        }
+
+        fun esEmuladorAndroid(): Boolean {
+            return try {
+                val fingerprint = (Build.FINGERPRINT ?: "").lowercase()
+                val model = (Build.MODEL ?: "").lowercase()
+                val product = (Build.PRODUCT ?: "").lowercase()
+                val manufacturer = (Build.MANUFACTURER ?: "").lowercase()
+                val hardware = (Build.HARDWARE ?: "").lowercase()
+                fingerprint.startsWith("generic") ||
+                    fingerprint.startsWith("unknown") ||
+                    model.contains("google_sdk") ||
+                    model.contains("emulator") ||
+                    model.contains("android sdk built for") ||
+                    manufacturer.contains("genymotion") ||
+                    product.contains("sdk_gphone") ||
+                    product.contains("emulator") ||
+                    hardware.contains("goldfish") ||
+                    hardware.contains("ranchu")
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        fun resolverUrlInicialPorDefecto(): String {
+            return when {
+                URL_LAN_COMPILADA.startsWith("https://", ignoreCase = true) -> URL_LAN_COMPILADA
+                esEmuladorAndroid() -> URL_EMULADOR_DEFECTO
+                else -> URL_LAN_COMPILADA
             }
         }
 
@@ -89,9 +121,13 @@ class GestorConfiguracionServidor(
                 .getOrDefault(ModoConexionStu.SERVIDOR_REMOTO)
         }
 
-        val urlInicial = preferencias?.getString(CLAVE_URL, URL_EMULADOR_DEFECTO)
-            ?.let { normalizarUrlBase(it) }
-            ?: URL_EMULADOR_DEFECTO
+        val urlDefectoDispositivo = resolverUrlInicialPorDefecto()
+        val urlGuardada = preferencias?.getString(CLAVE_URL, null)
+        val urlInicial = if (urlGuardada.isNullOrBlank()) {
+            urlDefectoDispositivo
+        } else {
+            normalizarUrlBase(urlGuardada)
+        }
 
         val dispId = preferencias?.getString(CLAVE_DISPOSITIVO_ID, null)
             ?.takeIf { it.isNotBlank() }
@@ -116,6 +152,23 @@ class GestorConfiguracionServidor(
 
     val urlBaseActual: String
         get() = _estado.value.urlBase
+
+    /**
+     * Lista deduplicada de URLs candidatas en orden de prioridad para auto-conectar al abrir la app.
+     */
+    fun obtenerCandidatosAutoConexion(): List<String> {
+        val ordenados = linkedSetOf<String>()
+        ordenados.add(urlBaseActual)
+        ordenados.add(URL_LAN_COMPILADA)
+        if (esEmuladorAndroid()) {
+            ordenados.add(URL_EMULADOR_DEFECTO)
+            ordenados.add(URL_USB_REVERSE)
+        } else {
+            ordenados.add(URL_USB_REVERSE)
+            ordenados.add(URL_EMULADOR_DEFECTO)
+        }
+        return ordenados.filter { it.isNotBlank() }
+    }
 
     fun actualizarConfiguracion(modo: ModoConexionStu, urlBase: String) {
         val urlNormalizada = normalizarUrlBase(urlBase)

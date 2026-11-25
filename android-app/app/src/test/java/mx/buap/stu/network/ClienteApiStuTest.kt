@@ -49,6 +49,10 @@ class ClienteApiStuTest {
         assertTrue(res.ok)
         assertEquals("1.0.0", res.version)
         assertTrue(res.latenciaMs >= 1L)
+
+        val fallo = cliente.verificarSaludEnUrl("http://127.0.0.1:1", timeoutMs = 400L)
+        assertFalse(fallo.ok)
+        assertTrue(fallo.mensaje.isNotBlank())
     }
 
     @Test

@@ -103,10 +103,14 @@ class ClienteApiStu(
         metodo: String,
         rutaRelativa: String,
         cuerpoJson: JsonObject? = null,
-        incluirAuth: Boolean = true
+        incluirAuth: Boolean = true,
+        urlBaseOverride: String? = null,
+        clientePersonalizado: OkHttpClient? = null
     ): RespuestaCruda {
+        val base = (urlBaseOverride ?: proveedorUrlBase()).trim().trimEnd('/')
+        val ruta = if (rutaRelativa.startsWith("/")) rutaRelativa else "/$rutaRelativa"
         val constructor = Request.Builder()
-            .url(construirUrl(rutaRelativa))
+            .url("$base$ruta")
             .header("Accept", "application/json")
             .header("X-Dispositivo-Id", proveedorDispositivoId())
             .header("X-Dispositivo-Modelo", proveedorModelo())
@@ -124,7 +128,8 @@ class ClienteApiStu(
 
         constructor.method(metodo, body)
 
-        clienteHttp.newCall(constructor.build()).execute().use { respuesta ->
+        val clienteUsado = clientePersonalizado ?: clienteHttp
+        clienteUsado.newCall(constructor.build()).execute().use { respuesta ->
             val texto = respuesta.body?.string().orEmpty()
             val obj = runCatching {
                 val parsed = JsonParser.parseString(texto)
@@ -166,15 +171,32 @@ class ClienteApiStu(
         }
     }
 
-    suspend fun verificarSalud(): ResultadoSaludServidor = withContext(Dispatchers.IO) {
+    suspend fun verificarSalud(): ResultadoSaludServidor =
+        verificarSaludEnUrl(proveedorUrlBase(), timeoutMs = 6000L)
+
+    suspend fun verificarSaludEnUrl(
+        urlBasePrueba: String,
+        timeoutMs: Long = 3500L
+    ): ResultadoSaludServidor = withContext(Dispatchers.IO) {
         val t0 = System.nanoTime()
         try {
-            val resp = ejecutarPeticion("GET", "/salud", incluirAuth = false)
+            val clienteRapido = clienteHttp.newBuilder()
+                .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .build()
+            val resp = ejecutarPeticion(
+                metodo = "GET",
+                rutaRelativa = "/salud",
+                incluirAuth = false,
+                urlBaseOverride = urlBasePrueba,
+                clientePersonalizado = clienteRapido
+            )
             val latencia = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
-            val ok = resp.codigo in 200..299 && (resp.json?.bool("ok") == true)
+            val json = resp.json
+            val ok = resp.codigo in 200..299 && (json?.bool("ok") == true)
             if (ok) {
-                val servicio = resp.json?.str("servicio").orEmpty()
-                val version = resp.json?.str("version").orEmpty()
+                val servicio = json.str("servicio").orEmpty()
+                val version = json.str("version").orEmpty()
                 ResultadoSaludServidor(
                     ok = true,
                     mensaje = "Conectado en $latencia ms • $servicio v$version",

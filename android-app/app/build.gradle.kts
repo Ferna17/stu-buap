@@ -1,7 +1,49 @@
+import java.net.Inet4Address
+import java.net.NetworkInterface
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+fun detectarUrlServidorLanDefecto(urlExplicita: String?): String {
+    val limpia = urlExplicita?.trim()?.trimEnd('/')
+    if (!limpia.isNullOrEmpty()) return limpia
+
+    val candidatos = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            .flatMap { iface ->
+                iface.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                    .map { addr ->
+                        val ip = addr.hostAddress.orEmpty()
+                        val nombre = iface.displayName.lowercase() + " " + iface.name.lowercase()
+                        Triple(ip, nombre, addr.isSiteLocalAddress)
+                    }
+            }
+            .filter { (ip, nombre, _) ->
+                ip.isNotEmpty() &&
+                    !ip.startsWith("192.168.56.") &&
+                    !nombre.contains("virtualbox") &&
+                    !nombre.contains("vmware") &&
+                    !nombre.contains("vethernet")
+            }
+    }.getOrDefault(emptyList())
+
+    val ipPreferida = candidatos.firstOrNull { (_, nombre, siteLocal) ->
+        siteLocal && (nombre.contains("wi-fi") || nombre.contains("wifi") || nombre.contains("wlan"))
+    }?.first
+        ?: candidatos.firstOrNull { (_, _, siteLocal) -> siteLocal }?.first
+        ?: candidatos.firstOrNull()?.first
+
+    return if (ipPreferida != null) "http://$ipPreferida:8000" else "http://10.0.2.2:8000"
+}
+
+val urlServidorDefectoCompilada = detectarUrlServidorLanDefecto(
+    providers.gradleProperty("urlServidor").orNull
+).replace("\"", "\\\"")
 
 android {
     namespace = "mx.buap.stu"
@@ -14,6 +56,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("String", "URL_SERVIDOR_DEFECTO", "\"$urlServidorDefectoCompilada\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -30,6 +73,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {

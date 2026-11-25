@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.buap.stu.data.ControladorRedStu
+import mx.buap.stu.data.FaseConexionServidor
 import mx.buap.stu.data.RepositorioUsuarioMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.ui.theme.*
@@ -60,12 +61,30 @@ fun PantallaIngreso(
         if (controladorRed != null && onAbrirConfigServidor != null) {
             val estadoConexion by controladorRed.estadoConexion.collectAsState()
             val wsConectado by controladorRed.wsConectado.collectAsState()
+            val estadoSalud by controladorRed.estadoSalud.collectAsState()
             InsigniaServidorStu(
                 estadoConexion = estadoConexion,
                 wsConectado = wsConectado,
-                onClick = onAbrirConfigServidor
+                onClick = onAbrirConfigServidor,
+                estadoSalud = estadoSalud
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            if (controladorRed.esModoServidor &&
+                estadoSalud.fase == FaseConexionServidor.SIN_CONEXION &&
+                !viewModel.cargando
+            ) {
+                TextButton(
+                    onClick = { controladorRed.iniciarAutoConexion(forzar = true) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "Reintentar conexión automática",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AzulStu
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
         // Logo circular azul "STU" fiel al diseño de Figma

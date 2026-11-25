@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mx.buap.stu.network.ClienteApiStu
 import mx.buap.stu.network.ClienteTiempoRealStu
@@ -21,8 +22,22 @@ import mx.buap.stu.network.ModoConexionStu
 import mx.buap.stu.rutas.RutaStu
 import mx.buap.stu.rutas.SalidaAutobus
 
+enum class FaseConexionServidor {
+    INACTIVO,
+    CONECTANDO,
+    CONECTADO,
+    SIN_CONEXION
+}
+
+data class EstadoSaludConexion(
+    val fase: FaseConexionServidor = FaseConexionServidor.INACTIVO,
+    val mensaje: String = "",
+    val latenciaMs: Long = 0,
+    val urlActiva: String = ""
+)
+
 /**
- * Coordinador unificado de red, sesión JWT, WebSocket en vivo (/ws/ocupacion)
+ * Coordinador unificado de red, auto-conexión inicial, sesión JWT, WebSocket en vivo (/ws/ocupacion)
  * y respaldo local para pruebas offline.
  */
 class ControladorRedStu(
@@ -51,6 +66,9 @@ class ControladorRedStu(
     val wsConectado: StateFlow<Boolean> = tiempoReal.conectado
     val eventosTiempoReal: SharedFlow<EventoTiempoRealStu> = tiempoReal.eventos
 
+    private val _estadoSalud = MutableStateFlow(EstadoSaludConexion())
+    val estadoSalud: StateFlow<EstadoSaludConexion> = _estadoSalud.asStateFlow()
+
     private val _rutasRemotas = MutableStateFlow(RepositorioSalidasMemoria.CATALOGO_RUTAS_OFICIAL)
     val rutasRemotas: StateFlow<List<RutaStu>> = _rutasRemotas.asStateFlow()
 
@@ -64,6 +82,7 @@ class ControladorRedStu(
     val boletosLocales: StateFlow<List<BoletoStu>> = _boletosLocales.asStateFlow()
 
     private var trabajoRefrescoWs: Job? = null
+    private var trabajoAutoConexion: Job? = null
 
     val esModoServidor: Boolean
         get() = configuracion.esModoServidor
@@ -80,6 +99,71 @@ class ControladorRedStu(
                         programarRefrescoCatalogo()
                     }
                 }
+            }
+        }
+
+        if (esModoServidor) {
+            iniciarAutoConexion()
+        }
+    }
+
+    /**
+     * Se conecta automáticamente al abrir la app probando la URL activa y los candidatos LAN/USB/Emulador.
+     * Si el servidor aún no responde, reintenta en segundo plano cada 6 s hasta conectar.
+     */
+    fun iniciarAutoConexion(forzar: Boolean = false) {
+        if (!esModoServidor) {
+            trabajoAutoConexion?.cancel()
+            _estadoSalud.value = EstadoSaludConexion(fase = FaseConexionServidor.INACTIVO)
+            return
+        }
+        if (trabajoAutoConexion?.isActive == true && !forzar) return
+        trabajoAutoConexion?.cancel()
+
+        trabajoAutoConexion = ambito.launch {
+            while (isActive && esModoServidor) {
+                _estadoSalud.value = EstadoSaludConexion(
+                    fase = FaseConexionServidor.CONECTANDO,
+                    mensaje = "Conectando al servidor...",
+                    urlActiva = configuracion.urlBaseActual
+                )
+
+                val candidatos = configuracion.obtenerCandidatosAutoConexion()
+                var conectado = false
+                var primerError = ""
+
+                for (candidato in candidatos) {
+                    val res = api.verificarSaludEnUrl(candidato, timeoutMs = 2500L)
+                    if (res.ok) {
+                        if (candidato != configuracion.urlBaseActual) {
+                            configuracion.actualizarConfiguracion(ModoConexionStu.SERVIDOR_REMOTO, candidato)
+                        }
+                        _estadoSalud.value = EstadoSaludConexion(
+                            fase = FaseConexionServidor.CONECTADO,
+                            mensaje = res.mensaje,
+                            latenciaMs = res.latenciaMs,
+                            urlActiva = candidato
+                        )
+                        api.obtenerRutas().onSuccess { rutas ->
+                            if (rutas.isNotEmpty()) _rutasRemotas.value = rutas
+                        }
+                        conectado = true
+                        break
+                    } else if (primerError.isEmpty()) {
+                        primerError = res.mensaje
+                    }
+                }
+
+                if (conectado) {
+                    break
+                }
+
+                _estadoSalud.value = EstadoSaludConexion(
+                    fase = FaseConexionServidor.SIN_CONEXION,
+                    mensaje = primerError.ifBlank { "No se encontró el servidor STU" },
+                    urlActiva = configuracion.urlBaseActual
+                )
+                delay(6000L)
             }
         }
     }
@@ -106,10 +190,15 @@ class ControladorRedStu(
             GestorConfiguracionServidor.normalizarUrlBase(urlBase) != configuracion.urlBaseActual
         configuracion.actualizarConfiguracion(modo, urlBase)
         if (modo == ModoConexionStu.MEMORIA_LOCAL) {
+            trabajoAutoConexion?.cancel()
+            _estadoSalud.value = EstadoSaludConexion(fase = FaseConexionServidor.INACTIVO)
             tiempoReal.desconectar()
-        } else if (cambio && !sesion.tokenActual.isNullOrBlank()) {
-            tiempoReal.desconectar()
-            tiempoReal.conectar()
+        } else {
+            iniciarAutoConexion(forzar = true)
+            if (cambio && !sesion.tokenActual.isNullOrBlank()) {
+                tiempoReal.desconectar()
+                tiempoReal.conectar()
+            }
         }
     }
 

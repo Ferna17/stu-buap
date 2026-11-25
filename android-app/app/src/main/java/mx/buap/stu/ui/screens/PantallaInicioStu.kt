@@ -63,10 +63,12 @@ fun PantallaInicioStu(
             if (controladorRed != null && onAbrirConfigServidor != null) {
                 val estadoConexion by controladorRed.estadoConexion.collectAsState()
                 val wsConectado by controladorRed.wsConectado.collectAsState()
+                val estadoSalud by controladorRed.estadoSalud.collectAsState()
                 InsigniaServidorStu(
                     estadoConexion = estadoConexion,
                     wsConectado = wsConectado,
-                    onClick = onAbrirConfigServidor
+                    onClick = onAbrirConfigServidor,
+                    estadoSalud = estadoSalud
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
