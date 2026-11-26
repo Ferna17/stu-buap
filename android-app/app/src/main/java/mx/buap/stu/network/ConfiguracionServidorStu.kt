@@ -42,32 +42,49 @@ class GestorConfiguracionServidor(
 
         const val URL_EMULADOR_DEFECTO = "http://10.0.2.2:8000"
         const val URL_USB_REVERSE = "http://127.0.0.1:8000"
-        val URL_LAN_COMPILADA: String = normalizarUrlBase(BuildConfig.URL_SERVIDOR_DEFECTO)
-        val URL_WIFI_EJEMPLO: String = URL_LAN_COMPILADA
 
         private val REGEX_ESQUEMA = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):.*")
         private val REGEX_HOST_PUERTO = Regex("^[a-zA-Z0-9.-]+:\\d+(/.*)?$")
+        private val SUFIJOS_RUTA_PANEL = listOf("/panel", "/dashboard", "/salud", "/docs")
+
+        val URL_LAN_COMPILADA: String = normalizarUrlBase(BuildConfig.URL_SERVIDOR_DEFECTO)
+        val URL_WIFI_EJEMPLO: String = URL_LAN_COMPILADA
+
+        private fun quitarSufijosPanel(url: String): String {
+            var resultado = url.trimEnd('/')
+            for (sufijo in SUFIJOS_RUTA_PANEL) {
+                if (resultado.endsWith(sufijo, ignoreCase = true)) {
+                    resultado = resultado.dropLast(sufijo.length).trimEnd('/')
+                }
+            }
+            return resultado
+        }
 
         fun normalizarUrlBase(urlCruda: String): String {
             val limpia = urlCruda.trim().trimEnd('/')
             if (limpia.isEmpty() || limpia.any { it.isWhitespace() || it == '\u0000' }) {
                 return URL_EMULADOR_DEFECTO
             }
-            if (limpia.startsWith("http://", ignoreCase = true) ||
-                limpia.startsWith("https://", ignoreCase = true)
-            ) {
-                val resto = limpia.substringAfter("://")
-                if (resto.isBlank() || resto.startsWith("/")) return URL_EMULADOR_DEFECTO
-                return limpia
+            val conEsquema = when {
+                limpia.startsWith("http://", ignoreCase = true) ||
+                    limpia.startsWith("https://", ignoreCase = true) -> {
+                    val resto = limpia.substringAfter("://")
+                    if (resto.isBlank() || resto.startsWith("/")) return URL_EMULADOR_DEFECTO
+                    if (limpia.startsWith("http://", ignoreCase = true) &&
+                        resto.contains("trycloudflare.com", ignoreCase = true)
+                    ) {
+                        "https://$resto"
+                    } else {
+                        limpia
+                    }
+                }
+                REGEX_ESQUEMA.matches(limpia) && !REGEX_HOST_PUERTO.matches(limpia) -> {
+                    return URL_EMULADOR_DEFECTO
+                }
+                limpia.contains("trycloudflare.com", ignoreCase = true) -> "https://$limpia"
+                else -> "http://$limpia"
             }
-            if (REGEX_ESQUEMA.matches(limpia) && !REGEX_HOST_PUERTO.matches(limpia)) {
-                return URL_EMULADOR_DEFECTO
-            }
-            return if (limpia.contains("trycloudflare.com", ignoreCase = true)) {
-                "https://$limpia"
-            } else {
-                "http://$limpia"
-            }
+            return quitarSufijosPanel(conEsquema)
         }
 
         fun esEmuladorAndroid(): Boolean {
@@ -136,7 +153,11 @@ class GestorConfiguracionServidor(
         val urlInicial = if (urlGuardada.isNullOrBlank()) {
             urlDefectoDispositivo
         } else {
-            normalizarUrlBase(urlGuardada)
+            normalizarUrlBase(urlGuardada).also { corregida ->
+                if (corregida != urlGuardada) {
+                    preferencias.edit().putString(CLAVE_URL, corregida).apply()
+                }
+            }
         }
 
         val dispId = preferencias?.getString(CLAVE_DISPOSITIVO_ID, null)
