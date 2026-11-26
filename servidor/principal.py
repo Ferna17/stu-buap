@@ -129,6 +129,8 @@ def crear_aplicacion() -> FastAPI:
         respuesta.headers.setdefault("X-Content-Type-Options", "nosniff")
         respuesta.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         respuesta.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if ruta.startswith("/estaticos/"):
+            respuesta.headers["Cache-Control"] = "no-cache, must-revalidate"
         if not ruta.startswith(("/docs", "/redoc", "/openapi.json")):
             respuesta.headers.setdefault(
                 "Content-Security-Policy",

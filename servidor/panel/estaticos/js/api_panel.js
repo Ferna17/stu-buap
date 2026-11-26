@@ -80,6 +80,11 @@
     }
     const respuesta = await fetch(url, { ...opciones, headers: cabeceras });
     const datos = await respuesta.json().catch(() => ({}));
+    if (datos && !datos.mensaje && datos.detail) {
+      datos.mensaje = Array.isArray(datos.detail)
+        ? datos.detail.map((d) => d?.msg || "").filter(Boolean).join("; ")
+        : String(datos.detail);
+    }
     if ((respuesta.status === 401 || respuesta.status === 403) && url.startsWith("/api/v1/administracion")) {
       mostrarPantallaAcceso("Tu sesión administrativa expiró o no tiene permisos. Inicia sesión nuevamente.");
     }
