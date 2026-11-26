@@ -3,6 +3,7 @@ package mx.buap.stu.rutas
 import mx.buap.stu.data.RepositorioSalidasMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.saldo.EvaluadorSaldo
+import mx.buap.stu.ui.viewmodels.RutasViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -219,5 +220,105 @@ class GestorSalidasTest {
         assertEquals(17, salidaFinal.totalDisponibles)
         assertEquals("202345678", salidaFinal.asientosOcupadosPorMatricula[18])
         assertEquals("202311111", salidaFinal.asientosOcupadosPorMatricula[19])
+    }
+
+    @Test
+    fun `PRU9 - Reservar asiento especifico disponible elegido por el estudiante`() {
+        val usuario = crearUsuarioConSaldo(matricula = "202345678", pasajes = 10)
+        val salida = SalidaAutobus(
+            id = "cu-amalucan-1430",
+            rutaId = "CU-Amalucan",
+            nombreRuta = "CU-Amalucan",
+            horaSalida = "14:30",
+            anden = "Andén 3",
+            estadoBase = EstadoSalida.DISPONIBLE,
+            asientosOcupadosPorMatricula = crearOcupacionParcial(17)
+        )
+
+        val resultado = GestorSalidas.confirmarSalidaYAsignarAsiento(usuario, salida, asientoSolicitado = 25)
+
+        assertTrue(resultado.ok)
+        assertNotNull(resultado.reserva)
+        assertEquals(25, resultado.reserva?.asientoAsignado)
+        val salidaActualizada = resultado.salidaActualizada!!
+        assertEquals(18, salidaActualizada.totalOcupados)
+        assertEquals("202345678", salidaActualizada.asientosOcupadosPorMatricula[25])
+        assertEquals(EstadoAsiento.MI_ASIENTO, salidaActualizada.obtenerMapaAsientos("202345678").toMap()[25])
+        assertEquals(EstadoAsiento.DISPONIBLE, salidaActualizada.obtenerMapaAsientos("202345678").toMap()[18])
+    }
+
+    @Test
+    fun `PRU10 - Rechazar asiento elegido ya ocupado o fuera de rango sin alterar mapa`() {
+        val usuario = crearUsuarioConSaldo(matricula = "202345678", pasajes = 10)
+        val salida = SalidaAutobus(
+            id = "cu-amalucan-1430",
+            rutaId = "CU-Amalucan",
+            nombreRuta = "CU-Amalucan",
+            horaSalida = "14:30",
+            anden = "Andén 3",
+            estadoBase = EstadoSalida.DISPONIBLE,
+            asientosOcupadosPorMatricula = crearOcupacionParcial(17)
+        )
+
+        val ocupado = GestorSalidas.confirmarSalidaYAsignarAsiento(usuario, salida, asientoSolicitado = 5)
+        assertFalse(ocupado.ok)
+        assertNull(ocupado.salidaActualizada)
+        assertTrue(ocupado.mensaje.contains("ocupado", ignoreCase = true))
+
+        for (fuera in listOf(0, 37)) {
+            val invalido = GestorSalidas.confirmarSalidaYAsignarAsiento(usuario, salida, asientoSolicitado = fuera)
+            assertFalse(invalido.ok)
+            assertEquals(GestorSalidas.MENSAJE_ASIENTO_INVALIDO, invalido.mensaje)
+            assertNull(invalido.salidaActualizada)
+        }
+        assertEquals(17, salida.totalOcupados)
+    }
+
+    @Test
+    fun `PRU11 - RutasViewModel permite elegir asiento, muestra aviso en ocupado o finalizada y confirma`() {
+        val salidaFinalizada = SalidaAutobus(
+            id = "cu-amalucan-finalizada",
+            rutaId = "CU-Amalucan",
+            nombreRuta = "CU-Amalucan",
+            horaSalida = "07:00",
+            anden = "Andén 3",
+            estadoBase = EstadoSalida.FINALIZADA,
+            asientosOcupadosPorMatricula = crearOcupacionParcial(5)
+        )
+        val salidaActiva = SalidaAutobus(
+            id = "cu-amalucan-1430",
+            rutaId = "CU-Amalucan",
+            nombreRuta = "CU-Amalucan",
+            horaSalida = "14:30",
+            anden = "Andén 3",
+            estadoBase = EstadoSalida.DISPONIBLE,
+            asientosOcupadosPorMatricula = crearOcupacionParcial(17)
+        )
+        val repo = RepositorioSalidasMemoria(salidasIniciales = listOf(salidaActiva, salidaFinalizada))
+        val vm = RutasViewModel(repo)
+        val usuario = crearUsuarioConSaldo(matricula = "202345678", pasajes = 10)
+
+        vm.seleccionarRuta("CU-Amalucan", usuario.matricula)
+        vm.seleccionarSalida("cu-amalucan-finalizada", usuario.matricula)
+        vm.seleccionarAsiento(10)
+        assertNull(vm.asientoSeleccionado)
+        assertTrue(vm.esErrorResultado)
+        assertTrue(vm.mensajeResultado.orEmpty().contains("finalizó", ignoreCase = true))
+
+        vm.seleccionarSalida("cu-amalucan-1430", usuario.matricula)
+        vm.seleccionarAsiento(3)
+        assertNull(vm.asientoSeleccionado)
+        assertTrue(vm.esErrorResultado)
+        assertTrue(vm.mensajeResultado.orEmpty().contains("ocupado", ignoreCase = true))
+
+        vm.seleccionarAsiento(25)
+        assertEquals(25, vm.asientoSeleccionado)
+        assertFalse(vm.esErrorResultado)
+
+        val confirmacion = vm.confirmarSalidaActual(usuario)
+        assertTrue(confirmacion.ok)
+        assertEquals(25, confirmacion.reserva?.asientoAsignado)
+        assertNull(vm.asientoSeleccionado)
+        assertEquals(25, vm.reservaConfirmada?.asientoAsignado)
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -20,6 +22,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.buap.stu.data.ControladorRedStu
+import mx.buap.stu.data.FaseConexionServidor
 import mx.buap.stu.data.RepositorioUsuarioMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.ui.theme.*
@@ -33,7 +37,9 @@ import mx.buap.stu.ui.viewmodels.IngresoViewModel
 fun PantallaIngreso(
     viewModel: IngresoViewModel,
     onLoginExitoso: (UsuarioSTU) -> Unit,
-    onIrARegistro: (precargar: Boolean) -> Unit = {}
+    onIrARegistro: (precargar: Boolean) -> Unit = {},
+    controladorRed: ControladorRedStu? = null,
+    onAbrirConfigServidor: (() -> Unit)? = null
 ) {
     val resultado = viewModel.resultado
 
@@ -52,6 +58,35 @@ fun PantallaIngreso(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+        if (controladorRed != null && onAbrirConfigServidor != null) {
+            val estadoConexion by controladorRed.estadoConexion.collectAsState()
+            val wsConectado by controladorRed.wsConectado.collectAsState()
+            val estadoSalud by controladorRed.estadoSalud.collectAsState()
+            InsigniaServidorStu(
+                estadoConexion = estadoConexion,
+                wsConectado = wsConectado,
+                onClick = onAbrirConfigServidor,
+                estadoSalud = estadoSalud
+            )
+            if (controladorRed.esModoServidor &&
+                estadoSalud.fase == FaseConexionServidor.SIN_CONEXION &&
+                !viewModel.cargando
+            ) {
+                TextButton(
+                    onClick = { controladorRed.iniciarAutoConexion(forzar = true) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "Reintentar conexión automática",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AzulStu
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+
         // Logo circular azul "STU" fiel al diseño de Figma
         LogoCircularStu()
 
@@ -102,18 +137,34 @@ fun PantallaIngreso(
             onClick = {
                 viewModel.ejecutarLogin(onLoginExitoso)
             },
+            enabled = !viewModel.cargando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
         ) {
-            Text(
-                text = "Inicio",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (viewModel.cargando) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Conectando...",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Text(
+                    text = "Inicio",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -162,15 +213,6 @@ fun PantallaIngreso(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Panel compacto de Métricas No Funcionales en Vivo
-        PanelMetricasStu(
-            tiempoRespuestaMs = viewModel.tiempoRespuestaMs,
-            tiempoCapturaSeg = viewModel.tiempoCapturaSeg,
-            erroresDetectados = viewModel.erroresDetectados
-        )
         }
     }
 }

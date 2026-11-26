@@ -25,7 +25,7 @@ import mx.buap.stu.ui.viewmodels.RegistroViewModel
 
 /**
  * Pantalla 1.1: Registro de Nuevo Usuario (HU-01.1).
- * Mantiene exactamente la identidad visual, tipografía, espaciado y métricas en vivo de PantallaIngreso.
+ * Mantiene exactamente la identidad visual, tipografía y espaciado de PantallaIngreso.
  */
 @Composable
 fun PantallaRegistro(
@@ -139,18 +139,34 @@ fun PantallaRegistro(
             onClick = {
                 viewModel.ejecutarRegistro(onRegistroExitoso)
             },
+            enabled = !viewModel.cargando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
         ) {
-            Text(
-                text = "Registrarse",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (viewModel.cargando) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Registrando...",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Text(
+                    text = "Registrarse",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -175,15 +191,6 @@ fun PantallaRegistro(
                 mensaje = respuesta.mensaje
             )
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Panel compacto de Métricas No Funcionales en Vivo
-        PanelMetricasStu(
-            tiempoRespuestaMs = viewModel.tiempoRespuestaMs,
-            tiempoCapturaSeg = viewModel.tiempoCapturaSeg,
-            erroresDetectados = viewModel.erroresDetectados
-        )
         }
     }
 }

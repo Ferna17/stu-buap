@@ -1,7 +1,49 @@
+import java.net.Inet4Address
+import java.net.NetworkInterface
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+fun detectarUrlServidorLanDefecto(urlExplicita: String?): String {
+    val limpia = urlExplicita?.trim()?.trimEnd('/')
+    if (!limpia.isNullOrEmpty()) return limpia
+
+    val candidatos = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            .flatMap { iface ->
+                iface.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                    .map { addr ->
+                        val ip = addr.hostAddress.orEmpty()
+                        val nombre = iface.displayName.lowercase() + " " + iface.name.lowercase()
+                        Triple(ip, nombre, addr.isSiteLocalAddress)
+                    }
+            }
+            .filter { (ip, nombre, _) ->
+                ip.isNotEmpty() &&
+                    !ip.startsWith("192.168.56.") &&
+                    !nombre.contains("virtualbox") &&
+                    !nombre.contains("vmware") &&
+                    !nombre.contains("vethernet")
+            }
+    }.getOrDefault(emptyList())
+
+    val ipPreferida = candidatos.firstOrNull { (_, nombre, siteLocal) ->
+        siteLocal && (nombre.contains("wi-fi") || nombre.contains("wifi") || nombre.contains("wlan"))
+    }?.first
+        ?: candidatos.firstOrNull { (_, _, siteLocal) -> siteLocal }?.first
+        ?: candidatos.firstOrNull()?.first
+
+    return if (ipPreferida != null) "http://$ipPreferida:8000" else "http://10.0.2.2:8000"
+}
+
+val urlServidorDefectoCompilada = detectarUrlServidorLanDefecto(
+    providers.gradleProperty("urlServidor").orNull
+).replace("\"", "\\\"")
 
 android {
     namespace = "mx.buap.stu"
@@ -14,6 +56,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("String", "URL_SERVIDOR_DEFECTO", "\"$urlServidorDefectoCompilada\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -30,6 +73,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -64,6 +108,10 @@ android {
                                 "Módulo de Consulta de Saldo y Pantalla Principal STU Android (HU-02 - BICEP/CORRECT)"
                             clase.endsWith("GestorSalidasTest") ->
                                 "Módulo de Consulta de Rutas, Horarios y Mapa de 36 Asientos STU Android (HU-06 - BICEP/CORRECT)"
+                            clase.endsWith("ClienteApiStuTest") ->
+                                "Cliente REST / Integración HTTP STU Android (MockWebServer)"
+                            clase.endsWith("ClienteApiAdversarialTest") ->
+                                "Pruebas Adversariales Agresivas de Red y Seguridad STU Android (MockWebServer)"
                             else ->
                                 "Módulo de Inicio de Sesión STU Android (HU-01 - BICEP/CORRECT)"
                         }
@@ -92,8 +140,11 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.okhttp)
+    implementation(libs.gson)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

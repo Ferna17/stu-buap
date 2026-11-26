@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import mx.buap.stu.auth.ValidadorRegistro
+import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioUsuario
 import mx.buap.stu.data.ResultadoRegistro
 import mx.buap.stu.data.UsuarioSTU
@@ -15,7 +18,8 @@ import mx.buap.stu.data.UsuarioSTU
  * Mantiene el mismo patrón MVVM y medición de métricas en vivo que IngresoViewModel.
  */
 class RegistroViewModel(
-    private val repositorio: RepositorioUsuario
+    private val repositorio: RepositorioUsuario,
+    private val controladorRed: ControladorRedStu? = null
 ) : ViewModel() {
 
     var nombres by mutableStateOf("")
@@ -34,6 +38,9 @@ class RegistroViewModel(
         private set
 
     var resultado by mutableStateOf<ResultadoRegistro?>(null)
+        private set
+
+    var cargando by mutableStateOf(false)
         private set
 
     private var precargaAplicada = false
@@ -88,6 +95,44 @@ class RegistroViewModel(
     }
 
     fun ejecutarRegistro(onRegistroExitoso: (UsuarioSTU) -> Unit) {
+        if (controladorRed?.esModoServidor == true) {
+            if (cargando) return
+            val t0 = System.nanoTime()
+            val validacionLocal = ValidadorRegistro.validarRegistro(
+                correo = correo,
+                matricula = matricula,
+                contrasena = contrasena,
+                baseDeDatos = emptyList(),
+                nombres = nombres,
+                apellidos = apellidos
+            )
+            if (!validacionLocal.ok) {
+                metricas.registrarResultado(t0, System.nanoTime(), false)
+                resultado = validacionLocal
+                return
+            }
+
+            cargando = true
+            resultado = null
+            viewModelScope.launch {
+                val resp = controladorRed.api.registrarEstudiante(
+                    nombres = nombres.trim(),
+                    apellidos = apellidos.trim(),
+                    correo = correo.trim(),
+                    matricula = matricula.trim(),
+                    contrasena = contrasena
+                )
+                val t1 = System.nanoTime()
+                metricas.registrarResultado(t0, t1, resp.ok && resp.usuario != null)
+                cargando = false
+                resultado = resp
+                if (resp.ok && resp.usuario != null) {
+                    onRegistroExitoso(resp.usuario)
+                }
+            }
+            return
+        }
+
         val respuesta = metricas.medir(esExitoso = { it.ok && it.usuario != null }) {
             ValidadorRegistro.validarRegistro(
                 correo = correo,
@@ -106,11 +151,14 @@ class RegistroViewModel(
         }
     }
 
-    class Factory(private val repositorio: RepositorioUsuario) : ViewModelProvider.Factory {
+    class Factory(
+        private val repositorio: RepositorioUsuario,
+        private val controladorRed: ControladorRedStu? = null
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(RegistroViewModel::class.java)) {
-                return RegistroViewModel(repositorio) as T
+                return RegistroViewModel(repositorio, controladorRed) as T
             }
             throw IllegalArgumentException("Clase ViewModel desconocida: ${modelClass.name}")
         }

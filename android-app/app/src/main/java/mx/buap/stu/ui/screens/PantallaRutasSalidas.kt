@@ -44,10 +44,12 @@ fun PantallaRutasSalidas(
     usuario: UsuarioSTU,
     viewModel: RutasViewModel,
     onVolverInicio: () -> Unit,
-    onIrARecargar: () -> Unit
+    onIrARecargar: () -> Unit,
+    onVerMisBoletos: (() -> Unit)? = null
 ) {
     val todasLasSalidas by viewModel.salidasFlow.collectAsState()
     val estadoSaldo = EvaluadorSaldo.evaluar(usuario)
+    val scrollState = rememberScrollState()
 
     LaunchedEffect(
         todasLasSalidas,
@@ -57,11 +59,17 @@ fun PantallaRutasSalidas(
         viewModel.sincronizarDesdeFlujo(todasLasSalidas, usuario.matricula)
     }
 
+    LaunchedEffect(viewModel.mensajeResultado, viewModel.reservaConfirmada) {
+        if (viewModel.mensajeResultado != null || viewModel.reservaConfirmada != null) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -170,7 +178,12 @@ fun PantallaRutasSalidas(
                 viewModel.salidaSeleccionada?.let { salidaActual ->
                     MapaAsientosAutobus(
                         salida = salidaActual,
-                        matriculaActual = usuario.matricula
+                        matriculaActual = usuario.matricula,
+                        asientoSeleccionado = viewModel.asientoSeleccionado,
+                        seleccionHabilitada = viewModel.reservaConfirmada == null &&
+                            salidaActual.estadoActual == EstadoSalida.DISPONIBLE &&
+                            !viewModel.cargando,
+                        onSeleccionarAsiento = { numero -> viewModel.seleccionarAsiento(numero) }
                     )
                 }
 
@@ -202,23 +215,70 @@ fun PantallaRutasSalidas(
 
                 viewModel.reservaConfirmada?.let { reserva ->
                     TarjetaReservaConfirmadaStu(reserva = reserva)
+                    if (onVerMisBoletos != null) {
+                        OutlinedButton(
+                            onClick = onVerMisBoletos,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .testTag("btn_ver_mi_boleto_qr"),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.5.dp, AzulOscuroStu)
+                        ) {
+                            Text(
+                                text = "Ver mi boleto QR",
+                                color = AzulOscuroStu,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
 
-                Button(
-                    onClick = { viewModel.confirmarSalidaActual(usuario) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("btn_confirmar_salida"),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
-                ) {
-                    Text(
-                        text = "Confirmar salida y asignar asiento",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                val estadoSalidaActual = viewModel.salidaSeleccionada?.estadoActual
+                val puedeConfirmar = !viewModel.cargando &&
+                    estadoSalidaActual != EstadoSalida.FINALIZADA &&
+                    estadoSalidaActual != EstadoSalida.CANCELADA &&
+                    estadoSalidaActual != EstadoSalida.SUSPENDIDA
+
+                if (viewModel.reservaConfirmada == null) {
+                    Button(
+                        onClick = { viewModel.confirmarSalidaActual(usuario) },
+                        enabled = puedeConfirmar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("btn_confirmar_salida"),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
+                    ) {
+                        if (viewModel.cargando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Procesando...",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            val etiquetaBoton = if (viewModel.asientoSeleccionado != null) {
+                                "Confirmar salida (Asiento #${viewModel.asientoSeleccionado})"
+                            } else {
+                                "Confirmar salida y asignar asiento"
+                            }
+                            Text(
+                                text = etiquetaBoton,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -584,6 +644,9 @@ private fun obtenerEstiloEstadoSalida(estado: EstadoSalida): Triple<String, Colo
         EstadoSalida.DISPONIBLE -> Triple("DISPONIBLE", FondoExito, TextoExito)
         EstadoSalida.PROXIMO -> Triple("PRÓXIMO", FondoEstadoProximo, TextoEstadoProximo)
         EstadoSalida.LLENO -> Triple("LLENO", FondoError, TextoError)
+        EstadoSalida.FINALIZADA -> Triple("FINALIZADA", FondoTarjetaStu, GrisTextoSecundario)
+        EstadoSalida.CANCELADA -> Triple("CANCELADA", FondoError, TextoError)
+        EstadoSalida.SUSPENDIDA -> Triple("SUSPENDIDA", FondoError, TextoError)
     }
 
 @Composable

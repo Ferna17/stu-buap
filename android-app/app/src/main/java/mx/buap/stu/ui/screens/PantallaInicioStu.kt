@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioUsuarioMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.saldo.EvaluadorSaldo
@@ -36,7 +37,9 @@ fun PantallaInicioStu(
     onIrAEstadoPagos: () -> Unit = {},
     onIrARutas: () -> Unit = {},
     onIrABoletos: () -> Unit = {},
-    onCerrarSesion: () -> Unit
+    onCerrarSesion: () -> Unit,
+    controladorRed: ControladorRedStu? = null,
+    onAbrirConfigServidor: (() -> Unit)? = null
 ) {
     val usuario = viewModel.usuarioActual ?: return
     val estadoSaldo = viewModel.estadoSaldo ?: EvaluadorSaldo.evaluar(usuario)
