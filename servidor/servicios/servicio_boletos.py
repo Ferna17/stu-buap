@@ -78,8 +78,9 @@ async def reservar_boleto(
     sesion: AsyncSession,
     usuario_id: int,
     salida_id: str,
+    asiento_solicitado: int | None = None,
 ) -> tuple[int, dict]:
-    """Reserva un asiento 1..36, descuenta 1 pasaje atómicamente y emite QR v1 (HU-06, HU-07)."""
+    """Reserva un asiento 1..36 (elegido o menor disponible), descuenta 1 pasaje atómicamente y emite QR v1 (HU-06, HU-07)."""
     paquete_evento = None
     ahora = datetime.now(timezone.utc)
 
@@ -136,12 +137,25 @@ async def reservar_boleto(
                 "mensaje": f"El autobús se encuentra lleno ({salida.capacidad} de {salida.capacidad} asientos ocupados)",
             }
 
-        asiento_libre = _menor_asiento_libre(asientos_ocupados, salida.capacidad)
-        if asiento_libre is None:
-            return 409, {
-                "ok": False,
-                "mensaje": f"El autobús se encuentra lleno ({salida.capacidad} de {salida.capacidad} asientos ocupados)",
-            }
+        if asiento_solicitado is not None:
+            if asiento_solicitado < 1 or asiento_solicitado > salida.capacidad:
+                return 400, {
+                    "ok": False,
+                    "mensaje": f"El asiento #{asiento_solicitado} no existe en esta unidad (1 a {salida.capacidad}).",
+                }
+            if asiento_solicitado in asientos_ocupados:
+                return 409, {
+                    "ok": False,
+                    "mensaje": f"El asiento #{asiento_solicitado} ya está ocupado. Elige otro asiento disponible.",
+                }
+            asiento_libre = asiento_solicitado
+        else:
+            asiento_libre = _menor_asiento_libre(asientos_ocupados, salida.capacidad)
+            if asiento_libre is None:
+                return 409, {
+                    "ok": False,
+                    "mensaje": f"El autobús se encuentra lleno ({salida.capacidad} de {salida.capacidad} asientos ocupados)",
+                }
 
         boleto_id = str(uuid.uuid4())
         boleto = Boleto(

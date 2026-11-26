@@ -75,10 +75,20 @@ class PagosViewModel(
             viewModelScope.launch {
                 controladorRed.eventosTiempoReal.collect { evento ->
                     if (!controladorRed.esModoServidor) return@collect
-                    if (evento.tipo == "PAGO_CONFIRMADO" || evento.tipo == "PAGO_RECHAZADO") {
-                        cargarHistorialPagos()
-                        controladorRed.api.obtenerPerfil().usuario?.let {
-                            onSaldoActualizado(it.pasajesDisponibles)
+                    when (evento.tipo) {
+                        "PAGO_CREADO",
+                        "PAGO_CONFIRMADO",
+                        "PAGO_RECHAZADO" -> {
+                            cargarHistorialPagos()
+                            controladorRed.api.obtenerPerfil().usuario?.let {
+                                onSaldoActualizado(it.pasajesDisponibles)
+                            }
+                        }
+                        "POLITICA_ACTUALIZADA",
+                        "DEMO_REINICIADA",
+                        "WS_RECONECTADO" -> {
+                            cargarMetodosPago()
+                            cargarHistorialPagos()
                         }
                     }
                 }
@@ -175,6 +185,10 @@ class PagosViewModel(
             cargando = false
             res.onSuccess { lista ->
                 ordenesHistorial = lista
+                val ordenActual = ordenGenerada
+                if (ordenActual != null) {
+                    ordenGenerada = lista.firstOrNull { it.id == ordenActual.id } ?: ordenActual
+                }
             }.onFailure { err ->
                 mensajeError = err.message ?: "No se pudo consultar el historial de pagos"
             }

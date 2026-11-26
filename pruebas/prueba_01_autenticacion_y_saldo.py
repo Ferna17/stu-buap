@@ -100,3 +100,14 @@ async def prueba_registro_nuevo_estudiante_y_bloqueo_duplicados(cliente):
     )
     assert r_dup_correo.status_code == 409
     assert r_dup_correo.json()["campoError"] == "email"
+
+
+def prueba_url_sqlite_relativa_se_resuelve_en_raiz_proyecto():
+    """Garantiza que './stu_buap.db' apunte siempre a la raíz del proyecto aunque arranque desde otra carpeta."""
+    from servidor.configuracion import _RAIZ_PROYECTO, _normalizar_url_base_datos
+
+    esperada = (_RAIZ_PROYECTO / "stu_buap.db").resolve().as_posix()
+    resuelta = _normalizar_url_base_datos("sqlite+aiosqlite:///./stu_buap.db")
+    assert resuelta == f"sqlite+aiosqlite:///{esperada}"
+    assert _normalizar_url_base_datos("sqlite+aiosqlite:///:memory:") == "sqlite+aiosqlite:///:memory:"
+    assert _normalizar_url_base_datos("postgresql+asyncpg://user:pass@host/db") == "postgresql+asyncpg://user:pass@host/db"

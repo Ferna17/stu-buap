@@ -56,6 +56,7 @@ class BoletosViewModel(
                         "BOLETO_CANCELADO",
                         "SALIDA_CANCELADA_CONTINGENCIA",
                         "RUTA_ESTADO_ACTUALIZADO",
+                        "WS_RECONECTADO",
                         "DEMO_REINICIADA" -> {
                             cargarBoletos()
                             controladorRed.api.obtenerPerfil().usuario?.let {

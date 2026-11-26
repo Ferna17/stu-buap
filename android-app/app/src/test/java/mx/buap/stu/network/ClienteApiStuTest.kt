@@ -196,6 +196,7 @@ class ClienteApiStuTest {
         assertTrue(ordenRes.ok)
         assertEquals("STU-ABCD123456", ordenRes.datos?.referenciaBancaria)
         assertEquals(25.0, ordenRes.datos?.montoTotal ?: 0.0, 0.01)
+        servidorMock.takeRequest()
 
         servidorMock.enqueue(
             MockResponse()
@@ -226,11 +227,13 @@ class ClienteApiStuTest {
                     """.trimIndent()
                 )
         )
-        val reservaRes = cliente.reservarBoleto("cu-cu2-1430", "202345678")
+        val reservaRes = cliente.reservarBoleto("cu-cu2-1430", "202345678", asientoSolicitado = 25)
         assertTrue(reservaRes.resultado.ok)
         assertEquals(18, reservaRes.resultado.reserva?.asientoAsignado)
         assertEquals(9, reservaRes.pasajesDisponibles)
         assertNotNull(reservaRes.boleto?.codigoQr)
+        val cuerpoReserva = servidorMock.takeRequest().body.readUtf8()
+        assertTrue(cuerpoReserva.contains("\"asiento\":25"))
 
         servidorMock.enqueue(
             MockResponse()
@@ -260,5 +263,50 @@ class ClienteApiStuTest {
         assertTrue(cancelRes.ok)
         assertEquals("CANCELADO", cancelRes.datos?.estado)
         assertEquals(10, cancelRes.pasajesDisponibles)
+    }
+
+    @Test
+    fun gestorSesionMantieneYLimpiarEstadoSinGuardarContrasena() {
+        val gestor = GestorSesionStu()
+        assertFalse(gestor.tieneSesionActiva)
+
+        val usuario = mx.buap.stu.data.UsuarioSTU(
+            correo = "mateo.morales@alumno.buap.mx",
+            matricula = "202345678",
+            contrasena = "",
+            nombre = "Mateo Morales Vega",
+            pasajesDisponibles = 10
+        )
+        gestor.iniciarSesion("jwt.token.activo", usuario)
+        assertTrue(gestor.tieneSesionActiva)
+        assertEquals("jwt.token.activo", gestor.tokenActual)
+
+        gestor.actualizarSaldo(7)
+        assertEquals(7, gestor.usuarioActual?.pasajesDisponibles)
+
+        gestor.cerrarSesion()
+        assertFalse(gestor.tieneSesionActiva)
+        assertEquals(null, gestor.tokenActual)
+        assertEquals(null, gestor.usuarioActual)
+    }
+
+    @Test
+    fun reservarBoletoInterpretaError422EnArregloYMarca401SesionExpirada() = runBlocking {
+        tokenPrueba = "jwt.estudiante"
+        servidorMock.enqueue(
+            MockResponse()
+                .setResponseCode(422)
+                .setBody("""{"detail":[{"loc":["body","asiento"],"msg":"Input should be greater than or equal to 1"}]}""")
+        )
+        val res422 = cliente.reservarBoleto("cu-cu2-1430", "202345678", asientoSolicitado = 0)
+        assertFalse(res422.resultado.ok)
+        assertFalse(res422.sesionExpirada)
+        assertTrue(res422.resultado.mensaje.contains("greater than or equal to 1"))
+
+        servidorMock.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"Token expirado"}"""))
+        val res401 = cliente.reservarBoleto("cu-cu2-1430", "202345678", asientoSolicitado = 25)
+        assertFalse(res401.resultado.ok)
+        assertTrue(res401.sesionExpirada)
+        assertEquals("Token expirado", res401.resultado.mensaje)
     }
 }

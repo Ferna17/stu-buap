@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -44,7 +46,7 @@ class ControladorRedStu(
     context: Context? = null
 ) {
     val configuracion = GestorConfiguracionServidor(context)
-    val sesion = GestorSesionStu()
+    val sesion = GestorSesionStu(context)
 
     val api = ClienteApiStu(
         proveedorUrlBase = { configuracion.urlBaseActual },
@@ -82,6 +84,8 @@ class ControladorRedStu(
     val boletosLocales: StateFlow<List<BoletoStu>> = _boletosLocales.asStateFlow()
 
     private var trabajoRefrescoWs: Job? = null
+    @Volatile
+    private var refrescoCatalogoPendiente = false
     private var trabajoAutoConexion: Job? = null
 
     val esModoServidor: Boolean
@@ -95,6 +99,8 @@ class ControladorRedStu(
                     evento.tipo.startsWith("BOLETO_") ||
                         evento.tipo.startsWith("SALIDA_") ||
                         evento.tipo.startsWith("RUTA_") ||
+                        evento.tipo == "POLITICA_ACTUALIZADA" ||
+                        evento.tipo == "WS_RECONECTADO" ||
                         evento.tipo == "DEMO_REINICIADA" -> {
                         programarRefrescoCatalogo()
                     }
@@ -146,6 +152,13 @@ class ControladorRedStu(
                         )
                         api.obtenerRutas().onSuccess { rutas ->
                             if (rutas.isNotEmpty()) _rutasRemotas.value = rutas
+                        }
+                        if (sesion.tieneSesionActiva) {
+                            tiempoReal.conectar()
+                            ambito.launch {
+                                api.enviarLatidoDispositivo("Inicio STU")
+                                refrescarRutasYSalidas(sesion.usuarioActual?.matricula)
+                            }
                         }
                         conectado = true
                         break
@@ -202,24 +215,28 @@ class ControladorRedStu(
         }
     }
 
-    suspend fun refrescarRutasYSalidas(matricula: String? = sesion.usuarioActual?.matricula): Result<Unit> {
-        val resRutas = api.obtenerRutas()
-        val rutasOk = resRutas.getOrNull()
-        if (rutasOk != null && rutasOk.isNotEmpty()) {
-            _rutasRemotas.value = rutasOk
+    suspend fun refrescarRutasYSalidas(matricula: String? = sesion.usuarioActual?.matricula): Result<Unit> =
+        coroutineScope {
+            val dRutas = async { api.obtenerRutas() }
+            val dSalidas = async { api.obtenerSalidas(rutaId = null, matricula = matricula) }
+            val resRutas = dRutas.await()
+            val rutasOk = resRutas.getOrNull()
+            if (rutasOk != null && rutasOk.isNotEmpty()) {
+                _rutasRemotas.value = rutasOk
+            }
+            val resSalidas = dSalidas.await()
+            val salidasOk = resSalidas.getOrNull()
+            if (salidasOk != null) {
+                _salidasRemotas.value = salidasOk
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    resSalidas.exceptionOrNull()
+                        ?: resRutas.exceptionOrNull()
+                        ?: IllegalStateException("No se pudo sincronizar rutas y salidas")
+                )
+            }
         }
-        val resSalidas = api.obtenerSalidas(rutaId = null, matricula = matricula)
-        val salidasOk = resSalidas.getOrNull()
-        if (salidasOk != null) {
-            _salidasRemotas.value = salidasOk
-            return Result.success(Unit)
-        }
-        return Result.failure(
-            resSalidas.exceptionOrNull()
-                ?: resRutas.exceptionOrNull()
-                ?: IllegalStateException("No se pudo sincronizar rutas y salidas")
-        )
-    }
 
     fun reportarPantalla(nombrePantalla: String) {
         if (!esModoServidor || sesion.tokenActual.isNullOrBlank()) return
@@ -237,10 +254,15 @@ class ControladorRedStu(
     }
 
     private fun programarRefrescoCatalogo() {
-        if (trabajoRefrescoWs?.isActive == true) return
+        if (trabajoRefrescoWs?.isActive == true) {
+            refrescoCatalogoPendiente = true
+            return
+        }
         trabajoRefrescoWs = ambito.launch {
-            delay(250L)
-            refrescarRutasYSalidas()
+            do {
+                refrescoCatalogoPendiente = false
+                refrescarRutasYSalidas()
+            } while (isActive && refrescoCatalogoPendiente)
         }
     }
 }

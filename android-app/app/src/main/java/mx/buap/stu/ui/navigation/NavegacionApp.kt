@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +17,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import mx.buap.stu.data.ControladorRedStu
+import mx.buap.stu.data.FaseConexionServidor
 import mx.buap.stu.data.RepositorioSalidas
 import mx.buap.stu.data.RepositorioSalidasMemoria
 import mx.buap.stu.data.RepositorioUsuario
@@ -85,9 +87,26 @@ fun NavegacionApp(
         )
     )
 
+    val destinoInicial = remember(controladorRed) {
+        if (controladorRed?.esModoServidor == true && controladorRed.sesion.tieneSesionActiva) {
+            DestinosStu.INICIO
+        } else {
+            DestinosStu.INGRESO
+        }
+    }
+
+    LaunchedEffect(inicioViewModel.sesionExpiradaPorServidor) {
+        if (inicioViewModel.sesionExpiradaPorServidor) {
+            inicioViewModel.consumirSesionExpirada()
+            navController.navigate(DestinosStu.INGRESO) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
-        startDestination = DestinosStu.INGRESO
+        startDestination = destinoInicial
     ) {
         composable(
             route = DestinosStu.INGRESO,
@@ -225,9 +244,18 @@ fun NavegacionApp(
                 ) + fadeOut(animationSpec = tween(350))
             }
         ) {
+            val estadoSalud = controladorRed?.estadoSalud?.collectAsState()?.value
+
             LaunchedEffect(Unit) {
                 controladorRed?.reportarPantalla("Inicio STU")
                 inicioViewModel.actualizarSaldoDesdeServidor()
+            }
+
+            LaunchedEffect(estadoSalud?.fase) {
+                if (estadoSalud?.fase == FaseConexionServidor.CONECTADO) {
+                    controladorRed.reportarPantalla("Inicio STU")
+                    inicioViewModel.actualizarSaldoDesdeServidor()
+                }
             }
 
             PantallaInicioStu(

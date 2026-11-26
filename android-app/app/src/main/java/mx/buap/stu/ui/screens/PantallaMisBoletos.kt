@@ -63,37 +63,20 @@ fun PantallaMisBoletos(
                 onVolverInicio = onVolverInicio
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Button(
+                onClick = onIrARutas,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
             ) {
-                OutlinedButton(
-                    onClick = { viewModel.cargarBoletos() },
-                    enabled = !viewModel.cargando,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, AzulStu)
-                ) {
-                    Text(
-                        text = if (viewModel.cargando) "Actualizando..." else "Actualizar",
-                        fontSize = 12.sp,
-                        color = AzulOscuroStu,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Button(
-                    onClick = onIrARutas,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
-                ) {
-                    Text(
-                        text = "Reservar salida",
-                        fontSize = 12.sp,
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                Text(
+                    text = "Reservar salida",
+                    fontSize = 13.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
             viewModel.mensajeEstado?.let { msg ->

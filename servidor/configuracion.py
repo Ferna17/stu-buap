@@ -5,9 +5,22 @@ import os
 from pathlib import Path
 import secrets
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_RUTA_ENV = Path(__file__).resolve().parent.parent / ".env"
+_RAIZ_PROYECTO = Path(__file__).resolve().parent.parent
+_RUTA_ENV = _RAIZ_PROYECTO / ".env"
+
+
+def _normalizar_url_base_datos(url: str) -> str:
+    """Resuelve rutas SQLite relativas (`./...`) contra la raíz del proyecto para usar siempre el mismo archivo."""
+    for prefijo in ("sqlite+aiosqlite:///./", "sqlite:///./"):
+        if url.startswith(prefijo):
+            ruta_rel = url[len(prefijo) :]
+            ruta_abs = (_RAIZ_PROYECTO / ruta_rel).resolve().as_posix()
+            esquema = prefijo.split(":///")[0]
+            return f"{esquema}:///{ruta_abs}"
+    return url
 
 _SECRETOS_INSEGUROS = {
     "",
@@ -68,6 +81,11 @@ class Configuracion(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("url_base_datos", mode="after")
+    @classmethod
+    def resolver_ruta_base_datos(cls, valor: str) -> str:
+        return _normalizar_url_base_datos(valor)
 
 
 @lru_cache

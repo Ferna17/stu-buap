@@ -31,7 +31,12 @@ async def crear_reserva(
     usuario: Usuario = Depends(obtener_usuario_actual),
     sesion: AsyncSession = Depends(obtener_sesion),
 ):
-    codigo, datos = await reservar_boleto(sesion, usuario.id, solicitud.salidaId)
+    codigo, datos = await reservar_boleto(
+        sesion,
+        usuario.id,
+        solicitud.salidaId,
+        asiento_solicitado=solicitud.asiento,
+    )
     return JSONResponse(status_code=codigo, content=datos)
 
 

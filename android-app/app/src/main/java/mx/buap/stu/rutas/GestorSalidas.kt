@@ -17,14 +17,17 @@ object GestorSalidas {
         "El autobús se encuentra lleno (36 de 36 asientos ocupados)"
     const val MENSAJE_MATRICULA_INVALIDA =
         "No se pudo identificar la matrícula del estudiante para asignar un asiento"
+    const val MENSAJE_ASIENTO_INVALIDO =
+        "El número de asiento elegido no es válido (debe estar entre 1 y 36)"
 
     /**
-     * Valida saldo, disponibilidad, unicidad por matrícula y cupo de 36 asientos; si todo es válido,
-     * asigna y bloquea automáticamente el menor número de asiento disponible en `1..36`.
+     * Valida saldo, disponibilidad, unicidad por matrícula y cupo de 36 asientos; si [asientoSolicitado]
+     * viene informado valida y bloquea ese asiento específico, o de lo contrario asigna el menor libre en `1..36`.
      */
     fun confirmarSalidaYAsignarAsiento(
         usuario: UsuarioSTU,
-        salida: SalidaAutobus
+        salida: SalidaAutobus,
+        asientoSolicitado: Int? = null
     ): ResultadoReservaSalida {
         val validacionSaldo = EvaluadorSaldo.intentarSeleccionarSalida(usuario)
         if (!validacionSaldo.permitido) {
@@ -64,12 +67,28 @@ object GestorSalidas {
             )
         }
 
-        val asientoLibre = (1..CAPACIDAD_AUTOBUS_STU)
-            .firstOrNull { it !in salida.asientosOcupadosPorMatricula.keys }
-            ?: return ResultadoReservaSalida(
-                ok = false,
-                mensaje = MENSAJE_AUTOBUS_LLENO
-            )
+        val asientoLibre = if (asientoSolicitado != null) {
+            if (asientoSolicitado !in 1..CAPACIDAD_AUTOBUS_STU) {
+                return ResultadoReservaSalida(
+                    ok = false,
+                    mensaje = MENSAJE_ASIENTO_INVALIDO
+                )
+            }
+            if (asientoSolicitado in salida.asientosOcupadosPorMatricula.keys) {
+                return ResultadoReservaSalida(
+                    ok = false,
+                    mensaje = "El asiento #$asientoSolicitado ya está ocupado. Elige otro asiento disponible"
+                )
+            }
+            asientoSolicitado
+        } else {
+            (1..CAPACIDAD_AUTOBUS_STU)
+                .firstOrNull { it !in salida.asientosOcupadosPorMatricula.keys }
+                ?: return ResultadoReservaSalida(
+                    ok = false,
+                    mensaje = MENSAJE_AUTOBUS_LLENO
+                )
+        }
 
         val mapaActualizado = salida.asientosOcupadosPorMatricula
             .toMutableMap()

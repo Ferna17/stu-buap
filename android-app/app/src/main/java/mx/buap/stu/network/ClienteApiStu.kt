@@ -59,7 +59,8 @@ data class ResultadoPerfilRemoto(
 data class ResultadoReservaRemota(
     val resultado: ResultadoReservaSalida,
     val boleto: BoletoStu? = null,
-    val pasajesDisponibles: Int? = null
+    val pasajesDisponibles: Int? = null,
+    val sesionExpirada: Boolean = false
 )
 
 /**
@@ -160,7 +161,11 @@ class ClienteApiStu(
 
     private fun extraerMensajeError(respuesta: RespuestaCruda, defecto: String): String {
         val json = respuesta.json
-        val msg = json?.str("mensaje") ?: json?.str("detail")
+        val msg = json?.str("mensaje") ?: json?.str("detail") ?: run {
+            val detalleLista = json?.arr("detail")
+            val primero = detalleLista?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+            primero?.str("msg")
+        }
         if (!msg.isNullOrBlank()) return msg
         return when (respuesta.codigo) {
             401 -> "Tu sesión expiró o no está autorizada. Inicia sesión nuevamente."
@@ -398,11 +403,15 @@ class ClienteApiStu(
 
     suspend fun reservarBoleto(
         salidaId: String,
-        matriculaActual: String
+        matriculaActual: String,
+        asientoSolicitado: Int? = null
     ): ResultadoReservaRemota = withContext(Dispatchers.IO) {
         try {
             val payload = JsonObject().apply {
                 addProperty("salidaId", salidaId)
+                if (asientoSolicitado != null) {
+                    addProperty("asiento", asientoSolicitado)
+                }
             }
             val resp = ejecutarPeticion("POST", "/api/v1/boletos/reservar", payload)
             val json = resp.json
@@ -436,7 +445,8 @@ class ClienteApiStu(
                         ok = false,
                         mensaje = extraerMensajeError(resp, "No se pudo confirmar la salida"),
                         redirigirARecarga = json?.bool("redirigirARecarga") == true
-                    )
+                    ),
+                    sesionExpirada = resp.codigo == 401
                 )
             }
         } catch (t: Throwable) {

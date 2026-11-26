@@ -3,6 +3,7 @@ package mx.buap.stu.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -21,16 +22,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.buap.stu.rutas.CAPACIDAD_AUTOBUS_STU
 import mx.buap.stu.rutas.EstadoAsiento
+import mx.buap.stu.rutas.EstadoSalida
 import mx.buap.stu.rutas.SalidaAutobus
 import mx.buap.stu.ui.theme.*
 
 /**
- * Mapa visual vertical 2+2 de los 36 asientos de pasajeros en tiempo real (9 filas x 4 asientos con pasillo central).
+ * Mapa visual vertical 2+2 e interactivo de los 36 asientos de pasajeros en tiempo real (9 filas x 4 asientos con pasillo central).
  */
 @Composable
 fun MapaAsientosAutobus(
     salida: SalidaAutobus,
     matriculaActual: String?,
+    asientoSeleccionado: Int? = null,
+    seleccionHabilitada: Boolean = false,
+    onSeleccionarAsiento: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val mapaAsientos = salida.obtenerMapaAsientos(matriculaActual)
@@ -72,27 +77,92 @@ fun MapaAsientosAutobus(
                 )
             }
 
-            // Leyenda cromática de estados
-            Row(
+            // Leyenda cromática de estados en dos filas limpias
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                ElementoLeyendaAsiento(
-                    etiqueta = "Disponible",
-                    fondo = FondoAsientoDisponible,
-                    borde = BordeAsientoDisponible
-                )
-                ElementoLeyendaAsiento(
-                    etiqueta = "Ocupado",
-                    fondo = FondoAsientoOcupado,
-                    borde = BordeAsientoOcupado
-                )
-                ElementoLeyendaAsiento(
-                    etiqueta = "Tu asiento",
-                    fondo = AzulBuapAsiento,
-                    borde = BordeAzulBuapAsiento
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ElementoLeyendaAsiento(
+                            etiqueta = "Disponible",
+                            fondo = FondoAsientoDisponible,
+                            borde = BordeAsientoDisponible
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        ElementoLeyendaAsiento(
+                            etiqueta = "Ocupado",
+                            fondo = FondoAsientoOcupado,
+                            borde = BordeAsientoOcupado
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ElementoLeyendaAsiento(
+                            etiqueta = "Seleccionado",
+                            fondo = AzulStu,
+                            borde = AzulOscuroStu
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        ElementoLeyendaAsiento(
+                            etiqueta = "Tu asiento",
+                            fondo = AzulBuapAsiento,
+                            borde = BordeAzulBuapAsiento
+                        )
+                    }
+                }
+            }
+
+            if (seleccionHabilitada) {
+                if (asientoSeleccionado != null) {
+                    Text(
+                        text = "Asiento elegido: #$asientoSeleccionado (toca de nuevo para quitar)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AzulOscuroStu,
+                        modifier = Modifier.testTag("texto_asiento_elegido")
+                    )
+                } else {
+                    Text(
+                        text = "Toca un asiento disponible para elegirlo, o confirma para asignación automática.",
+                        fontSize = 12.sp,
+                        color = GrisTextoSecundario
+                    )
+                }
+            } else {
+                val miAsiento = matriculaActual?.let { salida.buscarAsientoDeMatricula(it) }
+                val textoGuiaNoDisponible = when {
+                    miAsiento != null -> "Ya tienes asignado el asiento #$miAsiento en esta salida."
+                    salida.estadoActual == EstadoSalida.FINALIZADA ->
+                        "Esta salida ya finalizó; elige otro horario disponible."
+                    salida.estadoActual == EstadoSalida.PROXIMO ->
+                        "Horario por confirmar; aún no admite reservaciones."
+                    salida.estadoActual == EstadoSalida.LLENO ->
+                        "Autobús lleno ($CAPACIDAD_AUTOBUS_STU de $CAPACIDAD_AUTOBUS_STU lugares ocupados)."
+                    salida.estadoActual == EstadoSalida.CANCELADA ||
+                        salida.estadoActual == EstadoSalida.SUSPENDIDA ->
+                        "Salida no disponible por contingencia o suspensión."
+                    else -> null
+                }
+                textoGuiaNoDisponible?.let { guia ->
+                    Text(
+                        text = guia,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (miAsiento != null) AzulOscuroStu else TextoError
+                    )
+                }
             }
 
             HorizontalDivider(color = GrisBorde)
@@ -117,6 +187,9 @@ fun MapaAsientosAutobus(
                             CeldaAsientoStu(
                                 numeroAsiento = numero,
                                 estado = estado,
+                                seleccionado = asientoSeleccionado == numero,
+                                habilitadoParaSeleccion = seleccionHabilitada,
+                                onClick = { onSeleccionarAsiento(numero) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -124,6 +197,9 @@ fun MapaAsientosAutobus(
                             CeldaAsientoStu(
                                 numeroAsiento = numero,
                                 estado = estado,
+                                seleccionado = asientoSeleccionado == numero,
+                                habilitadoParaSeleccion = seleccionHabilitada,
+                                onClick = { onSeleccionarAsiento(numero) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -145,6 +221,9 @@ fun MapaAsientosAutobus(
                             CeldaAsientoStu(
                                 numeroAsiento = numero,
                                 estado = estado,
+                                seleccionado = asientoSeleccionado == numero,
+                                habilitadoParaSeleccion = seleccionHabilitada,
+                                onClick = { onSeleccionarAsiento(numero) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -152,6 +231,9 @@ fun MapaAsientosAutobus(
                             CeldaAsientoStu(
                                 numeroAsiento = numero,
                                 estado = estado,
+                                seleccionado = asientoSeleccionado == numero,
+                                habilitadoParaSeleccion = seleccionHabilitada,
+                                onClick = { onSeleccionarAsiento(numero) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -192,36 +274,45 @@ private fun ElementoLeyendaAsiento(
 private fun CeldaAsientoStu(
     numeroAsiento: Int,
     estado: EstadoAsiento,
+    seleccionado: Boolean,
+    habilitadoParaSeleccion: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val fondo = when (estado) {
-        EstadoAsiento.DISPONIBLE -> FondoAsientoDisponible
-        EstadoAsiento.OCUPADO -> FondoAsientoOcupado
-        EstadoAsiento.MI_ASIENTO -> AzulBuapAsiento
+    val esSeleccionado = seleccionado && estado == EstadoAsiento.DISPONIBLE
+    val fondo = when {
+        esSeleccionado -> AzulStu
+        estado == EstadoAsiento.DISPONIBLE -> FondoAsientoDisponible
+        estado == EstadoAsiento.OCUPADO -> FondoAsientoOcupado
+        else -> AzulBuapAsiento
     }
-    val borde = when (estado) {
-        EstadoAsiento.DISPONIBLE -> BordeAsientoDisponible
-        EstadoAsiento.OCUPADO -> BordeAsientoOcupado
-        EstadoAsiento.MI_ASIENTO -> BordeAzulBuapAsiento
+    val borde = when {
+        esSeleccionado -> AzulOscuroStu
+        estado == EstadoAsiento.DISPONIBLE -> BordeAsientoDisponible
+        estado == EstadoAsiento.OCUPADO -> BordeAsientoOcupado
+        else -> BordeAzulBuapAsiento
     }
-    val grosorBorde = when (estado) {
-        EstadoAsiento.DISPONIBLE -> 1.dp
-        EstadoAsiento.OCUPADO -> 1.5.dp
-        EstadoAsiento.MI_ASIENTO -> 2.dp
+    val grosorBorde = when {
+        esSeleccionado || estado == EstadoAsiento.MI_ASIENTO -> 2.dp
+        estado == EstadoAsiento.OCUPADO -> 1.5.dp
+        else -> 1.dp
     }
-    val colorTexto = when (estado) {
-        EstadoAsiento.DISPONIBLE -> NegroEtiqueta
-        EstadoAsiento.OCUPADO -> TextoError
-        EstadoAsiento.MI_ASIENTO -> Color.White
+    val colorTexto = when {
+        esSeleccionado || estado == EstadoAsiento.MI_ASIENTO -> Color.White
+        estado == EstadoAsiento.DISPONIBLE -> NegroEtiqueta
+        else -> TextoError
     }
 
+    val modificadorFinal = modifier
+        .height(44.dp)
+        .clip(RoundedCornerShape(8.dp))
+        .background(fondo)
+        .border(grosorBorde, borde, RoundedCornerShape(8.dp))
+        .clickable(onClick = onClick)
+        .testTag("asiento_$numeroAsiento")
+
     Column(
-        modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(fondo)
-            .border(grosorBorde, borde, RoundedCornerShape(8.dp))
-            .testTag("asiento_$numeroAsiento"),
+        modifier = modificadorFinal,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -234,6 +325,14 @@ private fun CeldaAsientoStu(
         if (estado == EstadoAsiento.MI_ASIENTO) {
             Text(
                 text = "TÚ",
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                lineHeight = 9.sp
+            )
+        } else if (esSeleccionado) {
+            Text(
+                text = "SEL",
                 fontSize = 8.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.White,

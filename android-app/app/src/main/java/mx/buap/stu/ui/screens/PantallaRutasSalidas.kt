@@ -49,6 +49,7 @@ fun PantallaRutasSalidas(
 ) {
     val todasLasSalidas by viewModel.salidasFlow.collectAsState()
     val estadoSaldo = EvaluadorSaldo.evaluar(usuario)
+    val scrollState = rememberScrollState()
 
     LaunchedEffect(
         todasLasSalidas,
@@ -58,11 +59,17 @@ fun PantallaRutasSalidas(
         viewModel.sincronizarDesdeFlujo(todasLasSalidas, usuario.matricula)
     }
 
+    LaunchedEffect(viewModel.mensajeResultado, viewModel.reservaConfirmada) {
+        if (viewModel.mensajeResultado != null || viewModel.reservaConfirmada != null) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -171,7 +178,12 @@ fun PantallaRutasSalidas(
                 viewModel.salidaSeleccionada?.let { salidaActual ->
                     MapaAsientosAutobus(
                         salida = salidaActual,
-                        matriculaActual = usuario.matricula
+                        matriculaActual = usuario.matricula,
+                        asientoSeleccionado = viewModel.asientoSeleccionado,
+                        seleccionHabilitada = viewModel.reservaConfirmada == null &&
+                            salidaActual.estadoActual == EstadoSalida.DISPONIBLE &&
+                            !viewModel.cargando,
+                        onSeleccionarAsiento = { numero -> viewModel.seleccionarAsiento(numero) }
                     )
                 }
 
@@ -223,36 +235,49 @@ fun PantallaRutasSalidas(
                     }
                 }
 
-                Button(
-                    onClick = { viewModel.confirmarSalidaActual(usuario) },
-                    enabled = !viewModel.cargando,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("btn_confirmar_salida"),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
-                ) {
-                    if (viewModel.cargando) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Procesando...",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else {
-                        Text(
-                            text = "Confirmar salida y asignar asiento",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                val estadoSalidaActual = viewModel.salidaSeleccionada?.estadoActual
+                val puedeConfirmar = !viewModel.cargando &&
+                    estadoSalidaActual != EstadoSalida.FINALIZADA &&
+                    estadoSalidaActual != EstadoSalida.CANCELADA &&
+                    estadoSalidaActual != EstadoSalida.SUSPENDIDA
+
+                if (viewModel.reservaConfirmada == null) {
+                    Button(
+                        onClick = { viewModel.confirmarSalidaActual(usuario) },
+                        enabled = puedeConfirmar,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("btn_confirmar_salida"),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulStu)
+                    ) {
+                        if (viewModel.cargando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Procesando...",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            val etiquetaBoton = if (viewModel.asientoSeleccionado != null) {
+                                "Confirmar salida (Asiento #${viewModel.asientoSeleccionado})"
+                            } else {
+                                "Confirmar salida y asignar asiento"
+                            }
+                            Text(
+                                text = etiquetaBoton,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }

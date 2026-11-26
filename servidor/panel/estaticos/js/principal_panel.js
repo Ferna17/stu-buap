@@ -104,17 +104,68 @@
     (datos.eventos || []).forEach((ev) => agregarEventoFlujo(ev, false));
   }
 
+  let refrescoEnCurso = false;
+  const alcancePendiente = new Set();
+  let tuvoConexionWsPrevia = false;
+
+  const BLOQUES_REFRESCO = {
+    metricas: cargarMetricas,
+    rutas: cargarRutasYSalidas,
+    pagos: cargarPagos,
+    movimientos: cargarMovimientos,
+    boletos: cargarBoletos,
+    estudiantes: cargarEstudiantes,
+    dispositivos: cargarDispositivos,
+  };
+
+  function agregarBloques(alcance) {
+    if (alcance === "TODO") {
+      Object.keys(BLOQUES_REFRESCO).forEach((clave) => alcancePendiente.add(clave));
+      return;
+    }
+    if (Array.isArray(alcance)) {
+      alcance.forEach((clave) => {
+        if (BLOQUES_REFRESCO[clave]) alcancePendiente.add(clave);
+      });
+    }
+  }
+
+  function resolverAlcanceEvento(tipoEvento) {
+    if (!tipoEvento) return "TODO";
+    if (tipoEvento.startsWith("PAGO_")) return ["metricas", "pagos", "movimientos", "estudiantes"];
+    if (tipoEvento.startsWith("BOLETO_") || tipoEvento.startsWith("ABORDAJE_")) {
+      return ["metricas", "rutas", "boletos", "movimientos", "estudiantes"];
+    }
+    if (tipoEvento.startsWith("SALIDA_") || tipoEvento.startsWith("RUTA_")) {
+      return ["metricas", "rutas", "boletos"];
+    }
+    if (tipoEvento.startsWith("CUENTA_")) return ["metricas", "estudiantes"];
+    if (tipoEvento.startsWith("POLITICA_")) return ["metricas"];
+    return "TODO";
+  }
+
+  async function ejecutarRefrescoCoalescente() {
+    if (refrescoEnCurso || !estado.tokenAdmin) return;
+    refrescoEnCurso = true;
+    try {
+      while (alcancePendiente.size > 0 && estado.tokenAdmin) {
+        const lote = Array.from(alcancePendiente);
+        alcancePendiente.clear();
+        await Promise.all(lote.map((clave) => BLOQUES_REFRESCO[clave]()));
+      }
+    } finally {
+      refrescoEnCurso = false;
+    }
+  }
+
+  function programarRefresco(alcance = "TODO") {
+    if (!estado.tokenAdmin) return Promise.resolve();
+    agregarBloques(alcance);
+    return ejecutarRefrescoCoalescente();
+  }
+
   async function refrescarTodo() {
-    if (!estado.tokenAdmin) return;
-    await Promise.all([
-      cargarMetricas(),
-      cargarRutasYSalidas(),
-      cargarPagos(),
-      cargarMovimientos(),
-      cargarBoletos(),
-      cargarEstudiantes(),
-      cargarDispositivos(),
-    ]);
+    return programarRefresco("TODO");
   }
 
   function conectarTiempoReal() {
@@ -128,6 +179,10 @@
     canal.onopen = () => {
       indicador.textContent = "● Conectado en Tiempo Real";
       indicador.className = "estado-conexion en-linea";
+      if (tuvoConexionWsPrevia) {
+        programarRefresco("TODO");
+      }
+      tuvoConexionWsPrevia = true;
     };
 
     canal.onmessage = async (evento) => {
@@ -140,14 +195,14 @@
         return;
       }
       agregarEventoFlujo(mensaje, true);
-      await refrescarTodo();
+      await programarRefresco(resolverAlcanceEvento(mensaje.tipo));
     };
 
     canal.onclose = () => {
       if (!estado.tokenAdmin) return;
       indicador.textContent = "● Reconectando...";
       indicador.className = "estado-conexion desconectado";
-      estado.temporizadorReconectar = setTimeout(conectarTiempoReal, 2500);
+      estado.temporizadorReconectar = setTimeout(conectarTiempoReal, 1000);
     };
   }
 
@@ -176,7 +231,7 @@
       });
       cerrarModal();
       mostrarAlerta("alerta-rutas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo suspender la ruta");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas", "boletos", "movimientos", "estudiantes"]);
       return;
     }
     if (accion === "reactivar-ruta") {
@@ -186,7 +241,7 @@
         body: JSON.stringify({ activa: true, reembolsarBoletosActivos: false }),
       });
       mostrarAlerta("alerta-rutas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo reactivar la ruta");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas"]);
       return;
     }
     if (accion === "eliminar-ruta") {
@@ -194,7 +249,7 @@
         method: "DELETE",
       });
       mostrarAlerta("alerta-rutas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo eliminar la ruta");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas"]);
       return;
     }
     if (accion === "editar-salida") {
@@ -220,7 +275,7 @@
       );
       cerrarModal();
       mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "Error en cancelación");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas", "boletos", "movimientos", "estudiantes"]);
       return;
     }
     if (accion === "eliminar-salida") {
@@ -229,7 +284,7 @@
         method: "DELETE",
       });
       mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo eliminar el horario");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas", "boletos"]);
       return;
     }
     if (accion === "seleccionar-salida") {
@@ -248,7 +303,7 @@
         body: JSON.stringify({ ordenId: objetivo.dataset.id, estado: objetivo.dataset.estado }),
       });
       mostrarAlerta("alerta-pagos", codigo < 400 && datos.ok, datos.mensaje || "Error en conciliación");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "pagos", "movimientos", "estudiantes"]);
       return;
     }
     if (accion === "ver-qr") {
@@ -270,7 +325,7 @@
         }
       );
       mostrarAlerta("alerta-estudiantes", codigo < 400 && datos.ok, datos.mensaje || "Error al actualizar cuenta");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "estudiantes"]);
       return;
     }
     if (accion === "cerrar-modal") {
@@ -279,17 +334,27 @@
     }
     if (accion === "guardar-edicion-salida") {
       const salidaId = objetivo.dataset.id;
-      const horaSalida = document.getElementById("edit-salida-hora").value.trim();
       const anden = document.getElementById("edit-salida-anden").value.trim();
       const estadoBase = document.getElementById("edit-salida-estado").value;
-      const fechaHoraSalida = document.getElementById("edit-salida-fecha").value.trim() || null;
+      const fechaValor = document.getElementById("edit-salida-fecha").value.trim();
+      let fechaHoraSalida = null;
+      let horaSalida = null;
+      if (estadoBase === "PROXIMO") {
+        horaSalida = "Hora por confirmar";
+      } else if (fechaValor) {
+        const dt = new Date(fechaValor);
+        fechaHoraSalida = Number.isNaN(dt.getTime()) ? fechaValor : dt.toISOString();
+      } else {
+        mostrarAlerta("alerta-salidas", false, "Selecciona una fecha y hora válida en AM / PM.");
+        return;
+      }
       const { codigo, datos } = await llamarApi(`/api/v1/administracion/salidas/${encodeURIComponent(salidaId)}`, {
         method: "PUT",
         body: JSON.stringify({ horaSalida, anden, estadoBase, fechaHoraSalida }),
       });
       cerrarModal();
       mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "Error al actualizar horario");
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas", "boletos"]);
     }
   });
 
@@ -367,15 +432,59 @@
         document.getElementById("formulario-nueva-ruta").reset();
         estado.rutaSeleccionada = datos.ruta.id;
       }
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas"]);
+    });
+
+    const obtenerFechaFuturaInput = () => {
+      const f = new Date(Date.now() + 60 * 60 * 1000);
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}T${pad(f.getHours())}:${pad(f.getMinutes())}`;
+    };
+
+    const campoNuevaFecha = document.getElementById("campo-nueva-fecha");
+    const selNuevoEstado = document.getElementById("sel-nuevo-estado");
+    const sincronizarCampoFechaSalida = () => {
+      if (!campoNuevaFecha || !selNuevoEstado) return;
+      const esProximo = selNuevoEstado.value === "PROXIMO";
+      campoNuevaFecha.disabled = esProximo;
+      campoNuevaFecha.required = !esProximo;
+      if (!esProximo && !campoNuevaFecha.value) {
+        campoNuevaFecha.value = obtenerFechaFuturaInput();
+      }
+    };
+    if (campoNuevaFecha) campoNuevaFecha.value = obtenerFechaFuturaInput();
+    selNuevoEstado?.addEventListener("change", sincronizarCampoFechaSalida);
+    sincronizarCampoFechaSalida();
+
+    document.addEventListener("change", (ev) => {
+      if (ev.target && ev.target.id === "edit-salida-estado") {
+        const editFecha = document.getElementById("edit-salida-fecha");
+        if (editFecha) {
+          const esProximo = ev.target.value === "PROXIMO";
+          editFecha.disabled = esProximo;
+          if (!esProximo && !editFecha.value) {
+            editFecha.value = obtenerFechaFuturaInput();
+          }
+        }
+      }
     });
 
     document.getElementById("formulario-nueva-salida").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const horaSalida = document.getElementById("campo-nueva-hora").value.trim();
       const anden = document.getElementById("campo-nuevo-anden").value.trim();
-      const estadoBase = document.getElementById("sel-nuevo-estado").value;
-      const fechaHoraSalida = document.getElementById("campo-nueva-fecha").value.trim() || null;
+      const estadoBase = selNuevoEstado.value;
+      const fechaValor = campoNuevaFecha.value.trim();
+      let fechaHoraSalida = null;
+      let horaSalida = null;
+      if (estadoBase === "PROXIMO") {
+        horaSalida = "Hora por confirmar";
+      } else if (fechaValor) {
+        const dt = new Date(fechaValor);
+        fechaHoraSalida = Number.isNaN(dt.getTime()) ? fechaValor : dt.toISOString();
+      } else {
+        mostrarAlerta("alerta-salidas", false, "Selecciona una fecha y hora de salida en AM / PM.");
+        return;
+      }
       const { codigo, datos } = await llamarApi("/api/v1/administracion/salidas", {
         method: "POST",
         body: JSON.stringify({
@@ -388,11 +497,10 @@
       });
       mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo agregar el horario");
       if (datos.ok && datos.salida) {
-        document.getElementById("campo-nueva-hora").value = "";
-        document.getElementById("campo-nueva-fecha").value = "";
+        campoNuevaFecha.value = obtenerFechaFuturaInput();
         estado.salidaSeleccionadaId = datos.salida.id;
       }
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas"]);
     });
 
     document.getElementById("btn-validar-qr").addEventListener("click", async () => {
@@ -405,7 +513,7 @@
         ? ` (${datos.detalle.estudiante} · Asiento #${datos.detalle.asiento})`
         : ` [${datos.codigo || "ERROR"}]`;
       mostrarAlerta("alerta-abordaje", codigo < 400 && datos.permitido, `${datos.mensaje}${extra}`);
-      await refrescarTodo();
+      await programarRefresco(["metricas", "rutas", "boletos", "movimientos", "estudiantes"]);
     });
 
     document.getElementById("formulario-politicas").addEventListener("submit", async (e) => {
@@ -425,7 +533,7 @@
         body: JSON.stringify(carga),
       });
       mostrarAlerta("alerta-politicas", codigo < 400 && datos.ok, datos.mensaje || "Error");
-      await refrescarTodo();
+      await programarRefresco(["metricas"]);
     });
 
     document.getElementById("btn-reiniciar-demo").addEventListener("click", async () => {
@@ -441,7 +549,7 @@
         }
       );
       mostrarAlerta("alerta-sistema", codigo < 400 && datos.ok, datos.mensaje || "No se pudo reiniciar");
-      await refrescarTodo();
+      await programarRefresco("TODO");
     });
 
     if (estado.tokenAdmin) {

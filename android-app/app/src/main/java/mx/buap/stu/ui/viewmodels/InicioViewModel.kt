@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioUsuario
@@ -38,7 +40,17 @@ class InicioViewModel(
     var cargandoSaldo by mutableStateOf(false)
         private set
 
+    var sesionExpiradaPorServidor by mutableStateOf(false)
+        private set
+
+    private var trabajoSaldo: Job? = null
+    @Volatile
+    private var saldoPendiente = false
+
     init {
+        if (controladorRed?.esModoServidor == true && controladorRed.sesion.tieneSesionActiva) {
+            controladorRed.sesion.usuarioActual?.let { cargarUsuario(it) }
+        }
         if (controladorRed != null) {
             viewModelScope.launch {
                 controladorRed.eventosTiempoReal.collect { evento ->
@@ -46,14 +58,17 @@ class InicioViewModel(
                     when (evento.tipo) {
                         "PAGO_CONFIRMADO",
                         "PAGO_RECHAZADO",
+                        "CUENTA_ESTADO_ACTUALIZADO",
                         "ABORDAJE_APROBADO" -> {
                             evento.mensaje?.takeIf { it.isNotBlank() }?.let { avisoModulo = it }
                             actualizarSaldoDesdeServidor()
                         }
                         "BOLETO_RESERVADO",
+                        "BOLETO_CAMBIADO",
                         "BOLETO_CANCELADO",
                         "SALIDA_CANCELADA_CONTINGENCIA",
                         "RUTA_ESTADO_ACTUALIZADO",
+                        "WS_RECONECTADO",
                         "DEMO_REINICIADA" -> {
                             actualizarSaldoDesdeServidor()
                         }
@@ -101,18 +116,29 @@ class InicioViewModel(
     fun actualizarSaldoDesdeServidor() {
         val red = controladorRed ?: return
         if (!red.esModoServidor || red.sesion.tokenActual.isNullOrBlank()) return
-        viewModelScope.launch {
+        if (trabajoSaldo?.isActive == true) {
+            saldoPendiente = true
+            return
+        }
+        trabajoSaldo = viewModelScope.launch {
             cargandoSaldo = true
-            val resp = red.api.obtenerPerfil()
-            cargandoSaldo = false
-            if (resp.ok && resp.usuario != null) {
-                val contrasenaPrevia = usuarioActual?.contrasena.orEmpty()
-                val usuarioSincronizado = resp.usuario.copy(contrasena = contrasenaPrevia)
-                usuarioActual = usuarioSincronizado
-                estadoSaldo = EvaluadorSaldo.evaluar(usuarioSincronizado)
-                red.sesion.actualizarUsuario(usuarioSincronizado)
-            } else if (!resp.ok && resp.mensaje.isNotBlank() && resp.sesionExpirada) {
-                avisoModulo = resp.mensaje
+            try {
+                do {
+                    saldoPendiente = false
+                    val resp = red.api.obtenerPerfil()
+                    if (resp.ok && resp.usuario != null) {
+                        val contrasenaPrevia = usuarioActual?.contrasena.orEmpty()
+                        val usuarioSincronizado = resp.usuario.copy(contrasena = contrasenaPrevia)
+                        usuarioActual = usuarioSincronizado
+                        estadoSaldo = EvaluadorSaldo.evaluar(usuarioSincronizado)
+                        red.sesion.actualizarUsuario(usuarioSincronizado)
+                    } else if (!resp.ok && resp.mensaje.isNotBlank() && resp.sesionExpirada) {
+                        limpiarSesion()
+                        sesionExpiradaPorServidor = true
+                    }
+                } while (isActive && saldoPendiente)
+            } finally {
+                cargandoSaldo = false
             }
         }
     }
@@ -155,6 +181,10 @@ class InicioViewModel(
         mostrarAvisoSinPasajes = false
         avisoModulo = null
         controladorRed?.cerrarSesion()
+    }
+
+    fun consumirSesionExpirada() {
+        sesionExpiradaPorServidor = false
     }
 
     class Factory(

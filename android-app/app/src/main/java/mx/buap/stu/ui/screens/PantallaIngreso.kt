@@ -213,15 +213,6 @@ fun PantallaIngreso(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Panel compacto de Métricas No Funcionales en Vivo
-        PanelMetricasStu(
-            tiempoRespuestaMs = viewModel.tiempoRespuestaMs,
-            tiempoCapturaSeg = viewModel.tiempoCapturaSeg,
-            erroresDetectados = viewModel.erroresDetectados
-        )
         }
     }
 }

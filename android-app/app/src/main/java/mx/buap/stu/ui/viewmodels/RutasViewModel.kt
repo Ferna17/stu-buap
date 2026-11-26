@@ -12,6 +12,8 @@ import mx.buap.stu.data.BoletoStu
 import mx.buap.stu.data.ControladorRedStu
 import mx.buap.stu.data.RepositorioSalidas
 import mx.buap.stu.data.UsuarioSTU
+import mx.buap.stu.rutas.CAPACIDAD_AUTOBUS_STU
+import mx.buap.stu.rutas.EstadoSalida
 import mx.buap.stu.rutas.ReservaSalida
 import mx.buap.stu.rutas.ResultadoReservaSalida
 import mx.buap.stu.rutas.RutaStu
@@ -79,6 +81,9 @@ class RutasViewModel(
     var reservaConfirmada by mutableStateOf<ReservaSalida?>(null)
         private set
 
+    var asientoSeleccionado by mutableStateOf<Int?>(null)
+        private set
+
     var ultimoBoletoEmitido by mutableStateOf<BoletoStu?>(null)
         private set
 
@@ -92,6 +97,9 @@ class RutasViewModel(
         private set
 
     var cargando by mutableStateOf(false)
+        private set
+
+    var cargandoCatalogo by mutableStateOf(false)
         private set
 
     init {
@@ -118,14 +126,17 @@ class RutasViewModel(
         val red = controladorRed ?: return
         if (!red.esModoServidor) return
         viewModelScope.launch {
-            cargando = true
-            val res = red.refrescarRutasYSalidas(matriculaActual)
-            cargando = false
-            res.onFailure { error ->
-                if (mensajeResultado == null) {
-                    mensajeResultado = error.message ?: "No se pudieron actualizar las rutas del servidor"
-                    esErrorResultado = true
+            cargandoCatalogo = true
+            try {
+                val res = red.refrescarRutasYSalidas(matriculaActual)
+                res.onFailure { error ->
+                    if (mensajeResultado == null) {
+                        mensajeResultado = error.message ?: "No se pudieron actualizar las rutas del servidor"
+                        esErrorResultado = true
+                    }
                 }
+            } finally {
+                cargandoCatalogo = false
             }
         }
     }
@@ -143,13 +154,28 @@ class RutasViewModel(
         if (!horarioElegidoPorUsuario) {
             salidaSeleccionada = null
             reservaConfirmada = null
+            asientoSeleccionado = null
             return
         }
 
         val idSeleccionado = salidaSeleccionada?.id
-        val salidaVigente = salidasFiltradas.firstOrNull { it.id == idSeleccionado }
+        val salidaVigente = salidasFiltradas.firstOrNull { it.id == idSeleccionado } ?: return
         salidaSeleccionada = salidaVigente
         actualizarReservaDeSalida(salidaVigente, matriculaActual)
+
+        if (reservaConfirmada != null || salidaVigente.estadoActual != EstadoSalida.DISPONIBLE) {
+            asientoSeleccionado = null
+            return
+        }
+        val elegido = asientoSeleccionado
+        if (elegido != null && elegido in salidaVigente.asientosOcupadosPorMatricula.keys) {
+            asientoSeleccionado = null
+            if (mensajeResultado == null) {
+                mensajeResultado = "El asiento #$elegido acaba de ser ocupado. Elige otro asiento disponible."
+                esErrorResultado = true
+                mostrarAccionRecarga = false
+            }
+        }
     }
 
     fun alternarSelectorRuta() {
@@ -178,6 +204,7 @@ class RutasViewModel(
         horarioElegidoPorUsuario = false
         selectorHorarioDesplegado = true
         salidaSeleccionada = null
+        asientoSeleccionado = null
         ultimoBoletoEmitido = null
         limpiarMensajeResultado()
         sincronizarDesdeFlujo(salidasFlow.value, matriculaActual)
@@ -193,13 +220,50 @@ class RutasViewModel(
         selectorRutaDesplegado = false
         selectorHorarioDesplegado = false
         salidaSeleccionada = salidaEncontrada
+        asientoSeleccionado = null
         ultimoBoletoEmitido = null
         limpiarMensajeResultado()
         actualizarReservaDeSalida(salidaEncontrada, matriculaActual)
     }
 
     /**
-     * Intenta confirmar la salida seleccionada y bloquear automáticamente el menor asiento disponible.
+     * Selecciona o deselecciona manualmente un asiento disponible (1..36) y muestra aviso claro si no procede.
+     */
+    fun seleccionarAsiento(numeroAsiento: Int) {
+        val salida = salidaSeleccionada ?: return
+        if (cargando) return
+        reservaConfirmada?.let { reserva ->
+            mensajeResultado = "Ya tienes el asiento #${reserva.asientoAsignado} reservado en esta salida."
+            esErrorResultado = false
+            mostrarAccionRecarga = false
+            return
+        }
+        if (salida.estadoActual != EstadoSalida.DISPONIBLE) {
+            mensajeResultado = when (salida.estadoActual) {
+                EstadoSalida.FINALIZADA -> "Esta salida ya finalizó y no admite reservaciones"
+                EstadoSalida.LLENO -> "El autobús se encuentra lleno (36 de 36 asientos ocupados)"
+                EstadoSalida.PROXIMO -> "Este autobús es próximo y aún tiene hora por confirmar"
+                EstadoSalida.CANCELADA, EstadoSalida.SUSPENDIDA ->
+                    "Esta salida fue cancelada o su ruta está suspendida."
+                EstadoSalida.DISPONIBLE -> return
+            }
+            esErrorResultado = true
+            mostrarAccionRecarga = false
+            return
+        }
+        if (numeroAsiento !in 1..CAPACIDAD_AUTOBUS_STU) return
+        if (numeroAsiento in salida.asientosOcupadosPorMatricula.keys) {
+            mensajeResultado = "El asiento #$numeroAsiento ya está ocupado. Elige un asiento disponible."
+            esErrorResultado = true
+            mostrarAccionRecarga = false
+            return
+        }
+        asientoSeleccionado = if (asientoSeleccionado == numeroAsiento) null else numeroAsiento
+        limpiarMensajeResultado()
+    }
+
+    /**
+     * Intenta confirmar la salida seleccionada bloqueando el asiento elegido o el menor libre disponible.
      */
     fun confirmarSalidaActual(usuario: UsuarioSTU): ResultadoReservaSalida {
         val salidaActual = salidaSeleccionada
@@ -212,6 +276,8 @@ class RutasViewModel(
                 mostrarAccionRecarga = false
             }
 
+        val asientoElegido = asientoSeleccionado
+
         if (modoServidor && controladorRed != null) {
             if (cargando) {
                 return ResultadoReservaSalida(ok = false, mensaje = "Procesando reservación...")
@@ -219,30 +285,55 @@ class RutasViewModel(
             cargando = true
             limpiarMensajeResultado()
             viewModelScope.launch {
-                val resp = controladorRed.api.reservarBoleto(salidaActual.id, usuario.matricula)
-                cargando = false
+                val resp = try {
+                    controladorRed.api.reservarBoleto(
+                        salidaId = salidaActual.id,
+                        matriculaActual = usuario.matricula,
+                        asientoSolicitado = asientoElegido
+                    )
+                } finally {
+                    cargando = false
+                }
                 mensajeResultado = resp.resultado.mensaje
                 esErrorResultado = !resp.resultado.ok
                 mostrarAccionRecarga = resp.resultado.redirigirARecarga
                 if (resp.resultado.ok) {
+                    asientoSeleccionado = null
                     ultimoBoletoEmitido = resp.boleto
                     resp.pasajesDisponibles?.let { onSaldoActualizado(it) }
-                    controladorRed.refrescarRutasYSalidas(usuario.matricula)
-                    if (resp.resultado.reserva != null) {
-                        reservaConfirmada = resp.resultado.reserva
+                    val reserva = resp.resultado.reserva
+                    if (reserva != null) {
+                        reservaConfirmada = reserva
+                        val numAsiento = reserva.asientoAsignado
+                        val matriculaLimpia = usuario.matricula.trim()
+                        if (numAsiento in 1..CAPACIDAD_AUTOBUS_STU && matriculaLimpia.isNotEmpty()) {
+                            val mapaOptimista = salidaActual.asientosOcupadosPorMatricula
+                                .toMutableMap()
+                                .apply { put(numAsiento, matriculaLimpia) }
+                                .toMap()
+                            val salidaOptimista = salidaActual.copy(asientosOcupadosPorMatricula = mapaOptimista)
+                            salidaSeleccionada = salidaOptimista
+                            salidasDeRuta = salidasDeRuta.map { item ->
+                                if (item.id == salidaOptimista.id) salidaOptimista else item
+                            }
+                        }
                     }
+                    controladorRed.refrescarRutasYSalidas(usuario.matricula)
+                } else if (asientoElegido != null) {
+                    controladorRed.refrescarRutasYSalidas(usuario.matricula)
                 }
             }
             return ResultadoReservaSalida(ok = true, mensaje = "Confirmando salida en el servidor...")
         }
 
-        val resultado = repositorioSalidas.confirmarReserva(usuario, salidaActual.id)
+        val resultado = repositorioSalidas.confirmarReserva(usuario, salidaActual.id, asientoElegido)
         mensajeResultado = resultado.mensaje
         esErrorResultado = !resultado.ok
         mostrarAccionRecarga = resultado.redirigirARecarga
 
         sincronizarDesdeFlujo(repositorioSalidas.salidasFlow.value, usuario.matricula)
         if (resultado.ok && resultado.reserva != null) {
+            asientoSeleccionado = null
             reservaConfirmada = resultado.reserva
         }
         return resultado

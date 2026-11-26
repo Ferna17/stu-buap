@@ -40,8 +40,8 @@ class ClienteTiempoRealStu(
 ) {
     private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val clienteWs = OkHttpClient.Builder()
-        .pingInterval(20, TimeUnit.SECONDS)
-        .connectTimeout(12, TimeUnit.SECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 
@@ -106,6 +106,7 @@ class ClienteTiempoRealStu(
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     intentoReconexion = 0
                     _conectado.value = true
+                    _eventos.tryEmit(EventoTiempoRealStu(tipo = "WS_RECONECTADO"))
                 }
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -147,7 +148,7 @@ class ClienteTiempoRealStu(
     private fun programarReconexion() {
         if (!activo || trabajoReconexion?.isActive == true) return
         trabajoReconexion = ambito.launch {
-            val esperaSeg = (2L shl intentoReconexion.coerceAtMost(3)).coerceAtMost(15L)
+            val esperaSeg = (1L shl intentoReconexion.coerceAtMost(3)).coerceAtMost(8L)
             intentoReconexion++
             delay(esperaSeg * 1000L)
             if (isActive && activo) {

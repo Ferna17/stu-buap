@@ -25,7 +25,7 @@ import mx.buap.stu.ui.viewmodels.RegistroViewModel
 
 /**
  * Pantalla 1.1: Registro de Nuevo Usuario (HU-01.1).
- * Mantiene exactamente la identidad visual, tipografía, espaciado y métricas en vivo de PantallaIngreso.
+ * Mantiene exactamente la identidad visual, tipografía y espaciado de PantallaIngreso.
  */
 @Composable
 fun PantallaRegistro(
@@ -191,15 +191,6 @@ fun PantallaRegistro(
                 mensaje = respuesta.mensaje
             )
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Panel compacto de Métricas No Funcionales en Vivo
-        PanelMetricasStu(
-            tiempoRespuestaMs = viewModel.tiempoRespuestaMs,
-            tiempoCapturaSeg = viewModel.tiempoCapturaSeg,
-            erroresDetectados = viewModel.erroresDetectados
-        )
         }
     }
 }

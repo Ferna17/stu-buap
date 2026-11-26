@@ -1,6 +1,7 @@
 """Motor criptográfico HMAC-SHA256 para emisión, rotación (HU-09) y validación (HU-11) de boletos QR."""
 
 import base64
+from functools import lru_cache
 import hashlib
 import hmac
 import io
@@ -53,6 +54,7 @@ def verificar_codigo_qr(codigo_qr: str) -> DatosQrVerificados:
     )
 
 
+@lru_cache(maxsize=512)
 def generar_imagen_qr_base64(codigo_qr: str) -> str:
     """Genera la imagen PNG del QR en Base64 para mostrarla en Android y en el Panel Web."""
     codigo = qrcode.QRCode(version=None, box_size=6, border=2)

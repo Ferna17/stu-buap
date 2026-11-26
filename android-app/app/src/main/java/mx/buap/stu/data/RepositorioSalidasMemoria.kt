@@ -18,7 +18,11 @@ interface RepositorioSalidas {
     fun obtenerRutas(): List<RutaStu>
     fun obtenerSalidasPorRuta(rutaId: String): List<SalidaAutobus>
     fun buscarSalidaPorId(salidaId: String): SalidaAutobus?
-    fun confirmarReserva(usuario: UsuarioSTU, salidaId: String): ResultadoReservaSalida
+    fun confirmarReserva(
+        usuario: UsuarioSTU,
+        salidaId: String,
+        asientoSolicitado: Int? = null
+    ): ResultadoReservaSalida
 }
 
 /**
@@ -281,7 +285,8 @@ class RepositorioSalidasMemoria(
     @Synchronized
     override fun confirmarReserva(
         usuario: UsuarioSTU,
-        salidaId: String
+        salidaId: String,
+        asientoSolicitado: Int?
     ): ResultadoReservaSalida {
         val salidaActual = buscarSalidaPorId(salidaId)
             ?: return ResultadoReservaSalida(
@@ -289,7 +294,7 @@ class RepositorioSalidasMemoria(
                 mensaje = "No se encontró la salida seleccionada"
             )
 
-        val resultado = GestorSalidas.confirmarSalidaYAsignarAsiento(usuario, salidaActual)
+        val resultado = GestorSalidas.confirmarSalidaYAsignarAsiento(usuario, salidaActual, asientoSolicitado)
         val salidaActualizada = resultado.salidaActualizada
         if (resultado.ok && salidaActualizada != null) {
             _salidasFlow.value = _salidasFlow.value.map { salida ->

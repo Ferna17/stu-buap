@@ -36,6 +36,7 @@ class AplicacionStuTest {
         composeTestRule.onNodeWithText("¿No estás registrado? Regístrate")
             .performScrollTo()
             .assertIsDisplayed()
+        composeTestRule.onNodeWithText("Métricas en vivo", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -53,6 +54,7 @@ class AplicacionStuTest {
         composeTestRule.onNodeWithText("Registro de usuario").assertIsDisplayed()
         composeTestRule.onNodeWithText("Nombre(s)", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Apellidos", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Métricas en vivo", substring = true).assertDoesNotExist()
 
         composeTestRule.onNodeWithText("¿Ya tienes cuenta? Inicia sesión")
             .performScrollTo()
@@ -109,6 +111,7 @@ class AplicacionStuTest {
         composeTestRule.onNodeWithText("valeria.soto@alumno.buap.mx").assertDoesNotExist()
         composeTestRule.onNodeWithText("202456789").assertDoesNotExist()
         composeTestRule.onNodeWithText("ACTIVO").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Actualizar saldo desde servidor").assertDoesNotExist()
         composeTestRule.onNodeWithText("Recargar pasajes").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Estado de mis pagos").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Rutas y salidas").performScrollTo().assertIsDisplayed()
@@ -187,5 +190,40 @@ class AplicacionStuTest {
         composeTestRule.onNodeWithText("Necesitas al menos un pasaje disponible para seleccionar una salida")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun verificarSeleccionManualDeAsientoEnMapaYConfirmacion() {
+        composeTestRule.setContent {
+            TemaStu {
+                NavegacionApp(repositorio = RepositorioUsuarioMemoria())
+            }
+        }
+
+        composeTestRule.onNodeWithText("nombre@ejemplo.com")
+            .performTextInput("mateo.morales@alumno.buap.mx")
+        composeTestRule.onNodeWithText("Ingresa tu matrícula")
+            .performTextInput("202345678")
+        composeTestRule.onNodeWithText("Ingresa tu contraseña (8 a 20 caracteres)")
+            .performTextInput("AccesoStu99")
+        composeTestRule.onNodeWithText("Inicio").performScrollTo().performClick()
+
+        composeTestRule.onNodeWithText("Inicio STU").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Rutas y salidas").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("selector_ruta").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("item_ruta_CU-Amalucan").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("salida_cu-amalucan-1430").performScrollTo().performClick()
+
+        composeTestRule.onNodeWithTag("asiento_25").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("texto_asiento_elegido").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Confirmar salida (Asiento #25)")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+
+        composeTestRule.onNodeWithText("Tu asiento asignado: Asiento 25 de 36")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_confirmar_salida").assertDoesNotExist()
     }
 }

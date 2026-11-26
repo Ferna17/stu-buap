@@ -1,7 +1,6 @@
 package mx.buap.stu.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,48 +56,6 @@ fun BannerResultadoStu(
             color = if (esExito) TextoExito else TextoError,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-/**
- * Panel compacto de métricas no funcionales en vivo compartido entre Login y Registro.
- */
-@Composable
-fun PanelMetricasStu(
-    tiempoRespuestaMs: String,
-    tiempoCapturaSeg: String,
-    erroresDetectados: Int
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFF8FAFC))
-            .border(1.dp, GrisBorde, RoundedCornerShape(8.dp))
-            .padding(12.dp)
-    ) {
-        Text(
-            text = "Métricas en vivo (Evidencia No Funcional):",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF475569)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "• Tiempo de respuesta del validador: $tiempoRespuestaMs ms",
-            fontSize = 11.sp,
-            color = Color(0xFF475569)
-        )
-        Text(
-            text = "• Tiempo de captura del usuario: $tiempoCapturaSeg s",
-            fontSize = 11.sp,
-            color = Color(0xFF475569)
-        )
-        Text(
-            text = "• Errores de captura detectados: $erroresDetectados",
-            fontSize = 11.sp,
-            color = Color(0xFF475569)
         )
     }
 }
