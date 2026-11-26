@@ -121,6 +121,13 @@ async def iniciar_sesion(
             mensaje="Contraseña incorrecta",
         )
 
+    if usuario_encontrado.estado != "ACTIVO":
+        return 403, RespuestaAutenticacion(
+            ok=False,
+            campoError="estado",
+            mensaje="Tu cuenta se encuentra suspendida. Contacta al personal autorizado STU.",
+        )
+
     token = crear_token_acceso(usuario_encontrado)
     return 200, RespuestaAutenticacion(
         ok=True,

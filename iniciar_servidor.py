@@ -42,6 +42,7 @@ def main() -> None:
     print("  STU BUAP — Servidor Operativo y Panel en Tiempo Real")
     print(f"  Panel Web:   {url_panel}")
     print(f"  API Swagger: {url_docs}")
+    print(f"  Base datos:  {configuracion.url_base_datos}")
     if direccion_enlace == "0.0.0.0":
         print(f"  Red Wi-Fi:   activo en 0.0.0.0:{argumentos.puerto} (usa la IP Wi-Fi desde Android)")
     print("============================================================\n", flush=True)

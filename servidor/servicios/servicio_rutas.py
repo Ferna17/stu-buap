@@ -244,6 +244,15 @@ async def obtener_detalle_salida(
     )
 
 
+def _formatear_hora_12h(fecha: datetime) -> str:
+    """Convierte una fecha con zona horaria a texto local de 12 horas en formato AM/PM (ej. '05:30 p. m.')."""
+    local = fecha.astimezone()
+    hora_24 = local.hour
+    periodo = "a. m." if hora_24 < 12 else "p. m."
+    hora_12 = hora_24 % 12 or 12
+    return f"{hora_12:02d}:{local.minute:02d} {periodo}"
+
+
 def _resolver_fecha_hora_salida(
     estado_base: str, hora_salida: str, fecha_hora_texto: str | None
 ) -> tuple[bool, str, datetime | None]:
@@ -265,7 +274,25 @@ def _resolver_fecha_hora_salida(
             return False, "La fecha y hora de salida debe estar en el futuro.", None
         return True, "", fecha_utc
 
-    coincidencia = re.match(r"^(\d{1,2}):(\d{2})$", hora_salida.strip())
+    texto_hora = hora_salida.strip()
+    coincidencia_12 = re.match(
+        r"^(\d{1,2}):(\d{2})\s*(a\.?\s*m\.?|p\.?\s*m\.?)$",
+        texto_hora,
+        flags=re.IGNORECASE,
+    )
+    if coincidencia_12:
+        horas_12 = int(coincidencia_12.group(1))
+        minutos = int(coincidencia_12.group(2))
+        es_pm = coincidencia_12.group(3).lower().startswith("p")
+        if not (1 <= horas_12 <= 12 and 0 <= minutos <= 59):
+            return False, "La hora de salida en formato AM/PM debe estar entre 01:00 y 12:59.", None
+        horas = (horas_12 % 12) + (12 if es_pm else 0)
+        candidata = ahora_local.replace(hour=horas, minute=minutos, second=0, microsecond=0)
+        if candidata <= ahora_local + timedelta(minutes=5):
+            candidata = candidata + timedelta(days=1)
+        return True, "", candidata.astimezone(timezone.utc)
+
+    coincidencia = re.match(r"^(\d{1,2}):(\d{2})$", texto_hora)
     if coincidencia:
         horas, minutos = int(coincidencia.group(1)), int(coincidencia.group(2))
         if not (0 <= horas <= 23 and 0 <= minutos <= 59):
@@ -289,14 +316,14 @@ async def crear_salida(
     sesion: AsyncSession, solicitud: SolicitudCrearSalida
 ) -> tuple[int, dict]:
     """Da de alta un nuevo horario en una ruta existente y lo publica en tiempo real."""
-    ruta = await sesion.get(Ruta, solicitud.rutaId.strip())
-    if ruta is None:
-        return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
+    hora_provista = (solicitud.horaSalida or "").strip()
+    if solicitud.estadoBase != "PROXIMO" and not hora_provista and not (solicitud.fechaHoraSalida or "").strip():
+        return 400, {"ok": False, "mensaje": "Debes indicar la fecha y hora de salida."}
 
     hora_limpia = (
-        "Hora por confirmar"
-        if solicitud.estadoBase == "PROXIMO" and not solicitud.horaSalida.strip()
-        else solicitud.horaSalida.strip()
+        hora_provista or "Hora por confirmar"
+        if solicitud.estadoBase == "PROXIMO"
+        else hora_provista
     )
     ok_fecha, error_fecha, fecha_utc = _resolver_fecha_hora_salida(
         solicitud.estadoBase, hora_limpia, solicitud.fechaHoraSalida
@@ -304,33 +331,41 @@ async def crear_salida(
     if not ok_fecha:
         return 400, {"ok": False, "mensaje": error_fecha}
 
-    salida_id = _generar_id_salida(ruta.id, hora_limpia)
-    nueva_salida = Salida(
-        id=salida_id,
-        ruta_id=ruta.id,
-        hora_salida=hora_limpia,
-        fecha_hora_salida=fecha_utc,
-        anden=solicitud.anden.strip(),
-        capacidad=solicitud.capacidad,
-        estado_base=solicitud.estadoBase,
-    )
+    if solicitud.estadoBase != "PROXIMO" and not hora_limpia and fecha_utc is not None:
+        hora_limpia = _formatear_hora_12h(fecha_utc)
 
     async with candado_escritura_critica(sesion):
+        ruta = await sesion.get(Ruta, solicitud.rutaId.strip())
+        if ruta is None:
+            return 404, {"ok": False, "mensaje": "La ruta seleccionada no existe."}
+
+        salida_id = _generar_id_salida(ruta.id, hora_limpia)
+        nueva_salida = Salida(
+            id=salida_id,
+            ruta_id=ruta.id,
+            hora_salida=hora_limpia,
+            fecha_hora_salida=fecha_utc,
+            anden=solicitud.anden.strip(),
+            capacidad=solicitud.capacidad,
+            estado_base=solicitud.estadoBase,
+        )
         sesion.add(nueva_salida)
+        ruta_nombre = ruta.nombre
         paquete_evento = await bus_eventos.registrar_evento(
             sesion,
             tipo="SALIDA_CREADA",
             entidad_id=nueva_salida.id,
-            mensaje=f"Nuevo horario agregado en {ruta.nombre}: {nueva_salida.hora_salida} ({nueva_salida.anden})",
+            mensaje=f"Nuevo horario agregado en {ruta_nombre}: {nueva_salida.hora_salida} ({nueva_salida.anden})",
             datos={"rutaId": ruta.id, "salidaId": nueva_salida.id, "estado": nueva_salida.estado_base},
         )
         await sesion.commit()
+        salida_dict = salida_a_diccionario(nueva_salida, ruta, {}, incluir_mapa=True, incluir_titulares=True)
 
     await bus_eventos.difundir(paquete_evento)
     return 201, {
         "ok": True,
-        "mensaje": f"Horario {nueva_salida.hora_salida} agregado correctamente a la ruta {ruta.nombre}.",
-        "salida": salida_a_diccionario(nueva_salida, ruta, {}, incluir_mapa=True, incluir_titulares=True),
+        "mensaje": f"Horario {salida_dict['horaSalida']} agregado correctamente a la ruta {ruta_nombre}.",
+        "salida": salida_dict,
     }
 
 
@@ -345,12 +380,13 @@ async def actualizar_salida(
 
         ruta = await sesion.get(Ruta, salida.ruta_id)
         nuevo_estado = solicitud.estadoBase or salida.estado_base
-        nueva_hora = solicitud.horaSalida.strip() if solicitud.horaSalida is not None else salida.hora_salida
+        hora_solicitada = solicitud.horaSalida.strip() if solicitud.horaSalida is not None else None
+        nueva_hora = hora_solicitada if hora_solicitada is not None else salida.hora_salida
 
         if nuevo_estado == "DISPONIBLE" and (
             salida.fecha_hora_salida is None
             or solicitud.fechaHoraSalida is not None
-            or solicitud.horaSalida is not None
+            or hora_solicitada is not None
         ):
             ok_fecha, error_fecha, fecha_utc = _resolver_fecha_hora_salida(
                 nuevo_estado, nueva_hora, solicitud.fechaHoraSalida
@@ -358,8 +394,12 @@ async def actualizar_salida(
             if not ok_fecha:
                 return 400, {"ok": False, "mensaje": error_fecha}
             salida.fecha_hora_salida = fecha_utc
+            if hora_solicitada is None and solicitud.fechaHoraSalida is not None and fecha_utc is not None:
+                nueva_hora = _formatear_hora_12h(fecha_utc)
         elif nuevo_estado == "PROXIMO":
             salida.fecha_hora_salida = None
+            if hora_solicitada is None:
+                nueva_hora = "Hora por confirmar"
 
         salida.estado_base = nuevo_estado
         salida.hora_salida = nueva_hora

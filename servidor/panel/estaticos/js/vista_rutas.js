@@ -182,17 +182,25 @@
     }
   }
 
+  function aInputDatetimeLocal(isoTexto) {
+    const fecha = isoTexto ? new Date(isoTexto) : new Date(Date.now() + 60 * 60 * 1000);
+    if (Number.isNaN(fecha.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+  }
+
   function abrirModalEditarSalida(salidaId) {
     const s = estado.salidas.find((x) => x.id === salidaId);
     if (!s) return;
-    const horaInicial = s.horaSalida === "Hora por confirmar" ? "18:00" : s.horaSalida;
+    const fechaInicial = aInputDatetimeLocal(s.fechaHoraSalida);
     const andenInicial = s.anden === "Andén por asignar" ? "Andén 3" : s.anden;
+    const deshabilitarFecha = s.estadoBase === "PROXIMO" ? "disabled" : "";
     abrirModal(
       `Editar horario — ${s.nombreRuta}`,
       `<div class="fila-formulario" style="margin-bottom:0;">
-        <div class="campo">
-          <label for="edit-salida-hora">Hora de salida (ej. 18:15)</label>
-          <input id="edit-salida-hora" type="text" value="${escaparHtml(horaInicial)}" />
+        <div class="campo" style="min-width:210px;">
+          <label for="edit-salida-fecha">Fecha y hora de salida (AM / PM)</label>
+          <input id="edit-salida-fecha" type="datetime-local" value="${escaparHtml(fechaInicial)}" ${deshabilitarFecha} />
         </div>
         <div class="campo">
           <label for="edit-salida-anden">Andén</label>
@@ -205,10 +213,6 @@
             <option value="PROXIMO" ${s.estadoBase === "PROXIMO" ? "selected" : ""}>PROXIMO</option>
             <option value="FINALIZADA" ${s.estadoBase === "FINALIZADA" ? "selected" : ""}>FINALIZADA</option>
           </select>
-        </div>
-        <div class="campo">
-          <label for="edit-salida-fecha">Fecha/hora exacta (opcional)</label>
-          <input id="edit-salida-fecha" type="datetime-local" />
         </div>
       </div>`,
       `<button type="button" class="boton-neutro" data-accion="cerrar-modal">Cancelar</button>

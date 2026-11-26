@@ -334,3 +334,53 @@ async def prueba_06_reportes_csv_y_eliminacion_endpoints_suplantacion(cliente):
     assert "btn-reservar" not in res_panel.text
     assert "btn-crear-pago" not in res_panel.text
     assert "onclick=" not in res_panel.text.lower()
+
+
+async def prueba_07_eventos_personales_ws_ocupacion_solo_llegan_al_titular(aplicacion_prueba, cliente):
+    """PAGO_CONFIRMADO y ABORDAJE_APROBADO por /ws/ocupacion solo se envían al dueño de la matrícula."""
+    cab_admin = await obtener_cabeceras_admin(cliente)
+    tok_mateo = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    tok_jesus = await obtener_token(cliente, "jesus.maldonado@alumno.buap.mx", "202198765", "StuBuap2026")
+
+    with TestClient(aplicacion_prueba) as cliente_sincrono:
+        with (
+            cliente_sincrono.websocket_connect(f"/ws/ocupacion?token={tok_mateo}") as ws_mateo,
+            cliente_sincrono.websocket_connect(f"/ws/ocupacion?token={tok_jesus}") as ws_jesus,
+        ):
+            assert ws_mateo.receive_json()["tipo"] == "CONEXION_OCUPACION_ESTABLECIDA"
+            assert ws_jesus.receive_json()["tipo"] == "CONEXION_OCUPACION_ESTABLECIDA"
+
+            # Mateo crea orden SPEI y admin la concilia -> solo Mateo debe recibir PAGO_CONFIRMADO
+            res_orden = cliente_sincrono.post(
+                "/api/v1/pagos/ordenes",
+                json={"cantidadPasajes": 2, "metodoPago": "SPEI"},
+                headers={"Authorization": f"Bearer {tok_mateo}"},
+            )
+            assert res_orden.status_code == 201
+            orden_id = res_orden.json()["orden"]["id"]
+
+            res_conc = cliente_sincrono.post(
+                "/api/v1/administracion/pagos/conciliar",
+                json={"ordenId": orden_id, "estado": "CONFIRMADO"},
+                headers=cab_admin,
+            )
+            assert res_conc.status_code == 200
+
+            ev_mateo = ws_mateo.receive_json()
+            while ev_mateo.get("tipo") == "LATIDO":
+                ev_mateo = ws_mateo.receive_json()
+            assert ev_mateo["tipo"] == "PAGO_CONFIRMADO"
+            assert ev_mateo["datos"]["saldoActual"] == 12
+
+            # Jesús hace una reserva pública para verificar que su cola no tenía el PAGO_CONFIRMADO de Mateo
+            res_j = cliente_sincrono.post(
+                "/api/v1/boletos/reservar",
+                json={"salidaId": "cu-cu2-1430"},
+                headers={"Authorization": f"Bearer {tok_jesus}"},
+            )
+            assert res_j.status_code == 201
+            ev_jesus = ws_jesus.receive_json()
+            while ev_jesus.get("tipo") == "LATIDO":
+                ev_jesus = ws_jesus.receive_json()
+            assert ev_jesus["tipo"] == "BOLETO_RESERVADO"
+            assert "matricula" not in ev_jesus

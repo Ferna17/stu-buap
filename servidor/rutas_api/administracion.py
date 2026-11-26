@@ -67,13 +67,23 @@ async def _contar_registros(sesion: AsyncSession, modelo, *condiciones) -> int:
     return int((await sesion.execute(consulta)).scalar_one() or 0)
 
 
+_PREFIJOS_FORMULA_CSV = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitizar_celda_csv(valor):
+    """Neutraliza inyección de fórmulas en hojas de cálculo (OWASP CSV Injection)."""
+    if isinstance(valor, str) and valor.lstrip(" ").startswith(_PREFIJOS_FORMULA_CSV):
+        return f"'{valor}"
+    return valor
+
+
 def _construir_respuesta_csv(nombre_archivo: str, encabezados: list[str], filas: list[list]) -> Response:
     buffer = io.StringIO()
     buffer.write("\ufeff")
     escritor = csv.writer(buffer)
-    escritor.writerow(encabezados)
+    escritor.writerow([_sanitizar_celda_csv(c) for c in encabezados])
     for fila in filas:
-        escritor.writerow(fila)
+        escritor.writerow([_sanitizar_celda_csv(celda) for celda in fila])
     return Response(
         content=buffer.getvalue(),
         media_type="text/csv; charset=utf-8",

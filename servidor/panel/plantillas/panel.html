@@ -206,9 +206,9 @@
             <details class="panel-nuevo-horario">
               <summary>+ Agregar nuevo horario a esta ruta</summary>
               <form id="formulario-nueva-salida" class="fila-formulario" style="margin-top:10px; margin-bottom:0;">
-                <div class="campo" style="min-width:105px;">
-                  <label for="campo-nueva-hora">Hora (ej. 17:30)</label>
-                  <input id="campo-nueva-hora" type="text" placeholder="17:30" required />
+                <div class="campo" style="min-width:210px;">
+                  <label for="campo-nueva-fecha">Fecha y hora de salida (AM / PM)</label>
+                  <input id="campo-nueva-fecha" type="datetime-local" required />
                 </div>
                 <div class="campo" style="min-width:110px;">
                   <label for="campo-nuevo-anden">Andén</label>
@@ -220,10 +220,6 @@
                     <option value="DISPONIBLE">DISPONIBLE</option>
                     <option value="PROXIMO">PROXIMO</option>
                   </select>
-                </div>
-                <div class="campo" style="min-width:170px;">
-                  <label for="campo-nueva-fecha">Fecha/hora exacta (opcional)</label>
-                  <input id="campo-nueva-fecha" type="datetime-local" />
                 </div>
                 <button type="submit" class="boton-celeste">Agregar horario</button>
               </form>

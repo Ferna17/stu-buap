@@ -135,3 +135,50 @@ async def prueba_gestion_horarios_salidas_crear_activar_eliminar_y_titular_asien
     vacia_id = r_vacia.json()["salida"]["id"]
     r_del_ok = await cliente.delete(f"/api/v1/administracion/salidas/{vacia_id}", headers=cab_admin)
     assert r_del_ok.status_code == 200
+
+
+async def prueba_crear_y_editar_horario_solo_con_fecha_hora_am_pm_y_reservar_asiento(cliente):
+    """Permite crear y editar un horario enviando únicamente fechaHoraSalida, formateándolo en AM/PM."""
+    from datetime import datetime, timedelta, timezone
+
+    cab_admin = await obtener_cabeceras_admin(cliente)
+    futura_1 = (datetime.now(timezone.utc) + timedelta(hours=3)).replace(second=0, microsecond=0)
+
+    r_crear = await cliente.post(
+        "/api/v1/administracion/salidas",
+        json={
+            "rutaId": "CU-CU2",
+            "anden": "Andén 6",
+            "estadoBase": "DISPONIBLE",
+            "fechaHoraSalida": futura_1.isoformat(),
+        },
+        headers=cab_admin,
+    )
+    assert r_crear.status_code == 201
+    salida_nueva = r_crear.json()["salida"]
+    assert "a. m." in salida_nueva["horaSalida"] or "p. m." in salida_nueva["horaSalida"]
+
+    futura_2 = futura_1 + timedelta(hours=2)
+    r_editar = await cliente.put(
+        f"/api/v1/administracion/salidas/{salida_nueva['id']}",
+        json={
+            "anden": "Andén 7",
+            "estadoBase": "DISPONIBLE",
+            "fechaHoraSalida": futura_2.isoformat(),
+        },
+        headers=cab_admin,
+    )
+    assert r_editar.status_code == 200
+    salida_editada = r_editar.json()["salida"]
+    assert salida_editada["anden"] == "Andén 7"
+    assert salida_editada["horaSalida"] != salida_nueva["horaSalida"]
+    assert "a. m." in salida_editada["horaSalida"] or "p. m." in salida_editada["horaSalida"]
+
+    tok = await obtener_token(cliente, "mateo.morales@alumno.buap.mx", "202345678", "AccesoStu99")
+    r_res = await cliente.post(
+        "/api/v1/boletos/reservar",
+        json={"salidaId": salida_nueva["id"], "asiento": 12},
+        headers={"Authorization": f"Bearer {tok}"},
+    )
+    assert r_res.status_code == 201
+    assert r_res.json()["boleto"]["asiento"] == 12

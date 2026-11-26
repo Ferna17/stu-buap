@@ -127,7 +127,7 @@ async def flujo_ocupacion_estudiantes(
         dispositivo_id=dispositivo_id or websocket.headers.get("x-dispositivo-id"),
         pantalla_actual="Rutas y Asientos",
     )
-    cola = bus_eventos.suscribir_ocupacion()
+    cola = bus_eventos.suscribir_ocupacion(matricula=usuario.matricula)
     await _notificar_cambio_dispositivos()
     try:
         await websocket.send_json(

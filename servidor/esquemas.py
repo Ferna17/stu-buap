@@ -77,6 +77,7 @@ class SolicitudWebhookPago(ModeloEstricto):
 
 class SolicitudReservarBoleto(ModeloEstricto):
     salidaId: str = Field(..., min_length=1, max_length=64)
+    asiento: int | None = Field(default=None, ge=1, le=60)
 
     @field_validator("salidaId")
     @classmethod
@@ -173,7 +174,7 @@ class SolicitudLatidoDispositivo(ModeloEstricto):
 
 class SolicitudCrearSalida(ModeloEstricto):
     rutaId: str = Field(..., min_length=1, max_length=40)
-    horaSalida: str = Field(..., min_length=3, max_length=40)
+    horaSalida: str | None = Field(default=None, min_length=3, max_length=40)
     fechaHoraSalida: str | None = Field(default=None, max_length=40)
     anden: str = Field(default="Andén 1", min_length=1, max_length=40)
     capacidad: int = Field(default=36, ge=1, le=60)
