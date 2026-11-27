@@ -1,12 +1,15 @@
 package mx.buap.stu.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,6 +19,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.buap.stu.data.ControladorRedStu
+import mx.buap.stu.data.FaseConexionServidor
 import mx.buap.stu.data.RepositorioUsuarioMemoria
 import mx.buap.stu.data.UsuarioSTU
 import mx.buap.stu.ui.theme.AzulOscuroStu
@@ -25,13 +30,16 @@ import mx.buap.stu.ui.viewmodels.RegistroViewModel
 
 /**
  * Pantalla 1.1: Registro de Nuevo Usuario (HU-01.1).
- * Mantiene exactamente la identidad visual, tipografía y espaciado de PantallaIngreso.
+ * Mantiene exactamente la identidad visual, tipografía y espaciado de PantallaIngreso,
+ * e incorpora acceso directo al selector de servidor para evitar bloqueos al cambiar de red.
  */
 @Composable
 fun PantallaRegistro(
     viewModel: RegistroViewModel,
     onRegistroExitoso: (UsuarioSTU) -> Unit,
-    onVolverALogin: () -> Unit = {}
+    onVolverALogin: () -> Unit = {},
+    controladorRed: ControladorRedStu? = null,
+    onAbrirConfigServidor: (() -> Unit)? = null
 ) {
     val resultado = viewModel.resultado
 
@@ -53,6 +61,38 @@ fun PantallaRegistro(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (controladorRed != null && onAbrirConfigServidor != null) {
+                val estadoConexion by controladorRed.estadoConexion.collectAsState()
+                val wsConectado by controladorRed.wsConectado.collectAsState()
+                val estadoSalud by controladorRed.estadoSalud.collectAsState()
+                InsigniaServidorStu(
+                    estadoConexion = estadoConexion,
+                    wsConectado = wsConectado,
+                    onClick = onAbrirConfigServidor,
+                    estadoSalud = estadoSalud
+                )
+                if (controladorRed.esModoServidor &&
+                    estadoSalud.fase == FaseConexionServidor.SIN_CONEXION &&
+                    !viewModel.cargando
+                ) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = onAbrirConfigServidor,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, AzulStu)
+                    ) {
+                        Text(
+                            text = "Sin servidor • Cambiar IP / Túnel",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AzulOscuroStu
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             LogoCircularStu()
 
             Spacer(modifier = Modifier.height(14.dp))

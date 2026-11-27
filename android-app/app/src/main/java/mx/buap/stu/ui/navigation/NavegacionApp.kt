@@ -225,6 +225,12 @@ fun NavegacionApp(
                             launchSingleTop = true
                         }
                     }
+                },
+                controladorRed = controladorRed,
+                onAbrirConfigServidor = if (controladorRed != null) {
+                    { mostrarDialogoServidor = true }
+                } else {
+                    null
                 }
             )
         }

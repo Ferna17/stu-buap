@@ -72,16 +72,35 @@ fun PantallaIngreso(
                 estadoSalud.fase == FaseConexionServidor.SIN_CONEXION &&
                 !viewModel.cargando
             ) {
-                TextButton(
-                    onClick = { controladorRed.iniciarAutoConexion(forzar = true) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                 ) {
-                    Text(
-                        text = "Reintentar conexión automática",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AzulStu
-                    )
+                    OutlinedButton(
+                        onClick = onAbrirConfigServidor,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, AzulStu)
+                    ) {
+                        Text(
+                            text = "Cambiar IP / Túnel",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AzulOscuroStu
+                        )
+                    }
+                    TextButton(
+                        onClick = { controladorRed.iniciarAutoConexion(forzar = true) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Reintentar",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AzulStu
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))

@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -134,6 +135,8 @@ fun DialogoConfiguracionServidor(
     var urlTexto by remember(estadoActual) { mutableStateOf(estadoActual.urlBase) }
     var probando by remember { mutableStateOf(false) }
     var resultadoPrueba by remember { mutableStateOf<ResultadoSaludServidor?>(null) }
+    var avisoPegado by remember { mutableStateOf<String?>(null) }
+    val portapapeles = LocalClipboardManager.current
     val ambito = rememberCoroutineScope()
 
     AlertDialog(
@@ -191,21 +194,64 @@ fun DialogoConfiguracionServidor(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         AssistChip(
-                            onClick = { urlTexto = GestorConfiguracionServidor.URL_LAN_COMPILADA },
+                            onClick = {
+                                val textoPegado = portapapeles.getText()?.text.orEmpty()
+                                val extraida = GestorConfiguracionServidor.extraerUrlDesdeTexto(textoPegado)
+                                if (extraida != null) {
+                                    urlTexto = extraida
+                                    resultadoPrueba = null
+                                    avisoPegado = "Enlace detectado y pegado: ${acortarUrl(extraida)}"
+                                } else {
+                                    avisoPegado = "No se encontró una IP o enlace Cloudflare en el portapapeles."
+                                }
+                            },
+                            label = { Text("Pegar enlace", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        )
+                        AssistChip(
+                            onClick = { urlTexto = GestorConfiguracionServidor.URL_LAN_COMPILADA; avisoPegado = null },
                             label = { Text("Wi-Fi LAN", fontSize = 11.sp) }
                         )
                         AssistChip(
-                            onClick = { urlTexto = GestorConfiguracionServidor.URL_EMULADOR_DEFECTO },
+                            onClick = { urlTexto = GestorConfiguracionServidor.URL_EMULADOR_DEFECTO; avisoPegado = null },
                             label = { Text("Emulador", fontSize = 11.sp) }
                         )
                         AssistChip(
-                            onClick = { urlTexto = GestorConfiguracionServidor.URL_USB_REVERSE },
+                            onClick = { urlTexto = GestorConfiguracionServidor.URL_USB_REVERSE; avisoPegado = null },
                             label = { Text("USB adb", fontSize = 11.sp) }
                         )
-                        AssistChip(
-                            onClick = { urlTexto = "https://" },
-                            label = { Text("Cloudflare", fontSize = 11.sp) }
+                    }
+
+                    if (estadoActual.urlsRecientes.isNotEmpty()) {
+                        Text(
+                            text = "Redes guardadas (casa / universidad / túnel):",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GrisTextoSubtitulo
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            estadoActual.urlsRecientes.forEach { urlReciente ->
+                                AssistChip(
+                                    onClick = {
+                                        urlTexto = urlReciente
+                                        resultadoPrueba = null
+                                        avisoPegado = null
+                                    },
+                                    label = {
+                                        Text(
+                                            text = acortarUrl(urlReciente),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                )
+                            }
+                        }
                     }
 
                     OutlinedTextField(
@@ -213,18 +259,28 @@ fun DialogoConfiguracionServidor(
                         onValueChange = {
                             urlTexto = it
                             resultadoPrueba = null
+                            avisoPegado = null
                         },
                         label = { Text("Dirección del servidor", fontSize = 12.sp) },
-                        placeholder = { Text("http://192.168.1.XX:8000", fontSize = 12.sp) },
+                        placeholder = { Text("http://192.168.1.XX:8000 o https://...trycloudflare.com", fontSize = 12.sp) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp)
                     )
 
+                    avisoPegado?.let { nota ->
+                        Text(
+                            text = nota,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = AzulOscuroStu
+                        )
+                    }
+
                     Text(
-                        text = "• Wi-Fi: ejecuta iniciar_red_local.bat y copia la IPv4.\n" +
-                            "• Internet: ejecuta compartir_internet.bat y pega https://...trycloudflare.com.",
+                        text = "• Wi-Fi (casa/BUAP): ejecuta iniciar_red_local.bat y pega la IPv4.\n" +
+                            "• Túnel Cloudflare: copia el enlace https://...trycloudflare.com y toca 'Pegar enlace' (la primera conexión TLS puede tardar 2–4 s).",
                         fontSize = 11.sp,
                         color = GrisTextoSecundario,
                         lineHeight = 15.sp

@@ -309,4 +309,43 @@ class ClienteApiStuTest {
         assertTrue(res401.sesionExpirada)
         assertEquals("Token expirado", res401.resultado.mensaje)
     }
+
+    @Test
+    fun extraerUrlDesdeTextoLimpiaMensajeDeWhatsAppYCloudflare() {
+        val mensajeWhatsapp = "Hola profe, abra este link: https://stu-demo-buap.trycloudflare.com/panel gracias!"
+        assertEquals(
+            "https://stu-demo-buap.trycloudflare.com",
+            GestorConfiguracionServidor.extraerUrlDesdeTexto(mensajeWhatsapp)
+        )
+
+        val sinEsquema = "Enlace temporal: prueba-buap.trycloudflare.com/salud"
+        assertEquals(
+            "https://prueba-buap.trycloudflare.com",
+            GestorConfiguracionServidor.extraerUrlDesdeTexto(sinEsquema)
+        )
+
+        val ipLocal = "Servidor activo en 192.168.1.74:8000 listo"
+        assertEquals(
+            "http://192.168.1.74:8000",
+            GestorConfiguracionServidor.extraerUrlDesdeTexto(ipLocal)
+        )
+    }
+
+    @Test
+    fun gestorConfiguracionConservaHistorialDeRedesEnCandidatosAutoConexion() {
+        val gestor = GestorConfiguracionServidor(context = null)
+        gestor.actualizarConfiguracion(ModoConexionStu.SERVIDOR_REMOTO, "http://192.168.1.50:8000")
+        gestor.actualizarConfiguracion(ModoConexionStu.SERVIDOR_REMOTO, "http://10.20.30.40:8000")
+        gestor.actualizarConfiguracion(ModoConexionStu.SERVIDOR_REMOTO, "https://tunel-buap.trycloudflare.com")
+
+        val recientes = gestor.estado.value.urlsRecientes
+        assertEquals("https://tunel-buap.trycloudflare.com", recientes[0])
+        assertEquals("http://10.20.30.40:8000", recientes[1])
+        assertEquals("http://192.168.1.50:8000", recientes[2])
+
+        val candidatos = gestor.obtenerCandidatosAutoConexion()
+        assertTrue(candidatos.contains("https://tunel-buap.trycloudflare.com"))
+        assertTrue(candidatos.contains("http://10.20.30.40:8000"))
+        assertTrue(candidatos.contains("http://192.168.1.50:8000"))
+    }
 }
