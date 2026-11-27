@@ -1,0 +1,124 @@
+{
+  "_instrucciones": "COMPLETA ESTE ARCHIVO CON LOS DATOS REALES DE TUS 5 PARTICIPANTES (U01-U05). Resultado valido por tarea: 'E' (Exito), 'EP' (Exito parcial), 'F' (Fracaso). Puntajes CSUQ del 1 al 7. Luego ejecuta: python docs/usabilidad/procesar_resultados_usabilidad.py",
+  "fecha_pruebas": "2026-11-27",
+  "version_mvp": "MVP v1.0 (Android Compose + FastAPI)",
+  "participantes": [
+    {
+      "id": "U01",
+      "perfil": "PENDIENTE_REAL (ej. Estudiante Ingenieria, 21 anios)",
+      "modalidad": "Presencial",
+      "evidencia": "evidencia_U01.jpg",
+      "tareas": {
+        "T1": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T2": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T3": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T4": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" }
+      },
+      "csuq": { "Q1": 0, "Q2": 0, "Q3": 0, "Q4": 0, "Q5": 0, "Q6": 0 },
+      "comentarios": "",
+      "mejora_sugerida": ""
+    },
+    {
+      "id": "U02",
+      "perfil": "PENDIENTE_REAL",
+      "modalidad": "Presencial",
+      "evidencia": "evidencia_U02.jpg",
+      "tareas": {
+        "T1": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T2": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T3": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T4": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" }
+      },
+      "csuq": { "Q1": 0, "Q2": 0, "Q3": 0, "Q4": 0, "Q5": 0, "Q6": 0 },
+      "comentarios": "",
+      "mejora_sugerida": ""
+    },
+    {
+      "id": "U03",
+      "perfil": "PENDIENTE_REAL",
+      "modalidad": "Presencial",
+      "evidencia": "evidencia_U03.jpg",
+      "tareas": {
+        "T1": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T2": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T3": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T4": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" }
+      },
+      "csuq": { "Q1": 0, "Q2": 0, "Q3": 0, "Q4": 0, "Q5": 0, "Q6": 0 },
+      "comentarios": "",
+      "mejora_sugerida": ""
+    },
+    {
+      "id": "U04",
+      "perfil": "PENDIENTE_REAL",
+      "modalidad": "Presencial",
+      "evidencia": "evidencia_U04.jpg",
+      "tareas": {
+        "T1": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T2": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T3": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T4": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" }
+      },
+      "csuq": { "Q1": 0, "Q2": 0, "Q3": 0, "Q4": 0, "Q5": 0, "Q6": 0 },
+      "comentarios": "",
+      "mejora_sugerida": ""
+    },
+    {
+      "id": "U05",
+      "perfil": "PENDIENTE_REAL",
+      "modalidad": "Presencial",
+      "evidencia": "evidencia_U05.jpg",
+      "tareas": {
+        "T1": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T2": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T3": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" },
+        "T4": { "tiempo_seg": 0, "resultado": "PENDIENTE", "errores": 0, "dificultades": "" }
+      },
+      "csuq": { "Q1": 0, "Q2": 0, "Q3": 0, "Q4": 0, "Q5": 0, "Q6": 0 },
+      "comentarios": "",
+      "mejora_sugerida": ""
+    }
+  ],
+  "hallazgos": [
+    {
+      "id": "H-01",
+      "problema": "Bloqueo al registrarse o iniciar sesion cuando cambia la red del servidor (IP de casa, IP universitaria y enlace temporal de Cloudflare Tunnel) + demora inicial de enlace TLS en Cloudflare",
+      "evidencia": "Observado en pruebas reales en dispositivo externo de docente (demora por enlace Cloudflare) y al cambiar de red entre dispositivos fisicos",
+      "severidad": "Alta",
+      "impacto": "Impedia completar el registro o inicio de sesion si la app retenia una IP anterior o si el usuario debia teclear manualmente la URL de Cloudflare.",
+      "prioridad": "P1 - Alta",
+      "solucion": "Implementado en Android: historial persistente de hasta 5 redes recientes en auto-conexion, boton 1-toque 'Pegar enlace' (extrae URL limpia incluso desde mensajes de WhatsApp) en DialogoConfiguracionServidor.kt y acceso directo 'Cambiar IP / Tunel' en PantallaIngreso y PantallaRegistro + 2 pruebas unitarias nuevas.",
+      "estado": "Corregido"
+    },
+    {
+      "id": "H-02",
+      "problema": "En versiones previas no era posible seleccionar un asiento especifico en el mapa de 36 lugares ni cancelar boletos desde botones no vinculados al servidor",
+      "evidencia": "Detectado durante sesiones de prueba funcional en dispositivos fisicos previos al cierre",
+      "severidad": "Alta",
+      "impacto": "Restringia el control del estudiante sobre su lugar en el autobus y bloqueaba la recuperacion de pasaje al cancelar.",
+      "prioridad": "P1 - Alta",
+      "solucion": "Se conecto la seleccion interactiva de asiento especifico en MapaAsientosAutobus/RutasViewModel y los endpoints de cambio/cancelacion de boletos en BoletosViewModel (commits 3256534 y fe603fa).",
+      "estado": "Corregido"
+    },
+    {
+      "id": "H-03",
+      "problema": "Limitacion previa para dar de alta rutas y horarios nuevos desde el Panel Operativo y retencion de cache en navegador",
+      "evidencia": "Detectado al configurar salidas de prueba desde el servidor",
+      "severidad": "Media",
+      "impacto": "Dificultaba administrar salidas reales en vivo sin reiniciar la base de datos.",
+      "prioridad": "P2 - Media",
+      "solucion": "Se habilito CRUD completo de rutas y horarios AM/PM en /panel con cabeceras anti-cache y validacion de payload (commits ca6637b, fe603fa y ec1e1ba).",
+      "estado": "Corregido"
+    },
+    {
+      "id": "H-04",
+      "problema": "URL efimera de Cloudflare Tunnel al reiniciar el servidor local",
+      "evidencia": "Observado en pruebas remotas multi-dispositivo (celular del docente y companero)",
+      "severidad": "Media",
+      "impacto": "Requiere compartir un nuevo enlace cada vez que se reinicia compartir_internet.bat; en un Sprint 4 debe migrarse a dominio HTTPS fijo.",
+      "prioridad": "P2 - Media",
+      "solucion": "Despliegue permanente en servidor nube con dominio HTTPS estable y base de datos PostgreSQL (resticcion de infraestructura documentada).",
+      "estado": "Pendiente"
+    }
+  ]
+}
