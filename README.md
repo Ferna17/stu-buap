@@ -49,12 +49,19 @@ cd "D:\Ingieneria de software\Ingieneria de software ii\Servidor-STU-BUAP"
 
 > **Nota en Windows:** Abre siempre **`http://127.0.0.1:8000/panel`** (nunca `http://0.0.0.0:8000`). Si necesitas conectar un celular Android en tu Wi-Fi, ejecuta `.\.venv\Scripts\python.exe iniciar_servidor.py --red-local`.
 
-## Pruebas Automatizadas (Pytest)
+## Pruebas Automatizadas (Pytest — 45 pruebas PASS)
+
+Incluye **45 pruebas automatizadas** en 8 suites (`prueba_01` a `prueba_08`): autenticación/saldo, recargas SPEI e idempotencia, concurrencia de reservas en 36 asientos, cambios/cancelaciones con ventanas de tiempo, abordaje QR y panel web, ciclo de vida de rutas/contingencias y **20 pruebas de seguridad adversarial (Red Team)**.
 
 ```powershell
 cd "D:\Ingieneria de software\Ingieneria de software ii\Servidor-STU-BUAP"
 .\.venv\Scripts\pytest.exe pruebas -v
 ```
+
+## Resumen de API y Panel Operativo
+- **42 endpoints REST y WebSocket** (`/api/v1/autenticacion/*`, `/api/v1/usuarios/*`, `/api/v1/pagos/*`, `/api/v1/rutas`, `/api/v1/salidas/*`, `/api/v1/boletos/*`, `/api/v1/abordaje/validar`, `/api/v1/admin/*`, `/ws/eventos`, `/ws/ocupacion`).
+- **Base de datos ACID:** SQLite WAL con SQLAlchemy 2.0 Async (12 tablas relacionales con restricciones `UNIQUE` y `CHECK`), preparado para PostgreSQL vía `DATABASE_URL`.
+- **Panel Operativo Web (`/panel`):** 6 vistas en tiempo real (Métricas, Dispositivos conectados, Estudiantes, Pagos/CSV, Rutas/Horarios/Contingencias, Boletos/Validación QR y botón **Reiniciar demo**).
 
 ## Subir la Rama al Repositorio Remoto
 
