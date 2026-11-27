@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<title>Reporte Final del Proyecto STU-BUAP</title>
+<style>
+  @page { size: letter; margin: 1.6cm 1.6cm 1.8cm 1.6cm; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; font-size: 10pt; line-height: 1.45; margin: 0; }
+  .cover { page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; min-height: 23.5cm; padding: 1.4cm; background: linear-gradient(155deg, #003B5C 0%, #005B8A 65%, #00A9E0 100%); color: #fff; border-radius: 10px; }
+  .cover h1 { font-size: 28pt; margin: 12px 0 8px; line-height: 1.15; }
+  .cover h2 { font-size: 14pt; font-weight: 400; color: #E0F2FE; margin: 0 0 22px; border: none; padding: 0; }
+  .cover-badge { display: inline-block; background: rgba(255,255,255,0.16); padding: 6px 14px; border-radius: 20px; font-size: 9.5pt; letter-spacing: .5px; font-weight: 600; }
+  .cover-meta { background: rgba(0, 27, 46, 0.45); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 16px 20px; }
+  .cover-meta p { margin: 5px 0; font-size: 10.5pt; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
+  .kpi { background: #F8FAFC; border: 1px solid #CBD5E1; border-top: 4px solid #003B5C; border-radius: 8px; padding: 10px; text-align: center; }
+  .kpi .num { font-size: 18pt; font-weight: 800; color: #003B5C; }
+  .kpi .lbl { font-size: 8.5pt; color: #475569; margin-top: 2px; }
+  h1.sec { color: #003B5C; font-size: 16pt; border-bottom: 2.5px solid #00A9E0; padding-bottom: 4px; margin-top: 22px; page-break-after: avoid; }
+  h2 { color: #005B8A; font-size: 12pt; margin-top: 14px; page-break-after: avoid; }
+  h3 { color: #0f172a; font-size: 10.5pt; margin: 10px 0 4px; page-break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 8.6pt; }
+  th { background: #003B5C; color: #fff; text-align: left; padding: 6px 7px; font-weight: 600; }
+  td { border: 1px solid #CBD5E1; padding: 5px 7px; vertical-align: top; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  .callout { padding: 10px 12px; border-radius: 6px; margin: 10px 0; border-left: 4px solid #00A9E0; background: #F0F9FF; font-size: 9.2pt; }
+  .callout.warn { border-left-color: #D97706; background: #FFFBEB; color: #92400E; }
+  .card-mini { border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: #fff; page-break-inside: avoid; }
+  .card-mini h4 { margin: 0 0 4px; color: #003B5C; font-size: 9.8pt; }
+  .card-mini ul { margin: 4px 0; padding-left: 18px; font-size: 8.8pt; }
+  .card-mini p { margin: 4px 0 0; font-size: 8.8pt; }
+  pre { background: #0F172A; color: #E2E8F0; padding: 10px; border-radius: 6px; font-size: 8pt; overflow-x: auto; white-space: pre-wrap; }
+  code { background: #E2E8F0; padding: 1px 4px; border-radius: 3px; font-size: 8.5pt; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <div class="cover-badge">BENEMÉRITA UNIVERSIDAD AUTÓNOMA DE PUEBLA · INGENIERÍA DE SOFTWARE II</div>
+    <h1>Sistema de Transporte Universitario STU-BUAP</h1>
+    <h2>Reporte Final de Proyecto: MVP Funcional, Validación con Usuarios Reales y Cierre de los Tres Sprints</h2>
+  </div>
+  <div class="cover-meta">
+    <p><b>Equipo de Trabajo:</b> Equipo 1</p>
+    <p><b>Responsable Técnico / Autor de Evidencia Verificada:</b> Fernando Jesús Hernández Gorgua (Matrícula: 202068344)</p>
+    <p><b>Integrantes Registrados (Sprint 1):</b> Javier, Diego, Javier S. *(ver Sección 7 de Contribuciones Individuales)*</p>
+    <p><b>Docente:</b> Juan Manuel González — Ingeniería de Software II</p>
+    <p><b>Repositorio Oficial:</b> https://github.com/Ferna17/stu-buap (Ramas: <code>aplicacion</code>, <code>servidor</code>, <code>tests</code>, <code>main</code>)</p>
+    <p><b>Fecha de Entrega Final:</b> 27 de noviembre de 2026</p>
+  </div>
+</div>
+
+<h1 class="sec">1. Resumen Ejecutivo y MVP Funcional</h1>
+<p>El proyecto <b>STU-BUAP</b> resuelve los principales puntos de dolor del transporte universitario (incertidumbre de cupo, filas prolongadas, recargas manuales con comprobantes y falta de control de abordaje) mediante un <b>Producto Mínimo Viable (MVP) funcional de extremo a extremo</b> compuesto por una aplicación móvil nativa en <b>Android (Kotlin + Jetpack Compose + MVVM)</b> conectada en tiempo real a un servidor <b>FastAPI + SQLite WAL ACID + WebSockets</b> con <b>Panel Operativo Web (`/panel`)</b>.</p>
+
+<div class="kpi-row">
+  <div class="kpi"><div class="num">11 / 11</div><div class="lbl">Historias MVP (HU-01..HU-11)</div></div>
+  <div class="kpi"><div class="num">206</div><div class="lbl">Pruebas Automatizadas PASS</div></div>
+  <div class="kpi"><div class="num">7 + 6</div><div class="lbl">Pantallas Android + Vistas Web</div></div>
+  <div class="kpi"><div class="num">42</div><div class="lbl">Endpoints REST y WebSockets</div></div>
+</div>
+
+<h2>1.1 Funcionalidades Implementadas y Trazabilidad a Historias de Usuario</h2>
+<table>
+  <thead><tr><th>ID</th><th>Funcionalidad Implementada</th><th>SP</th><th>Estado DoD</th><th>Módulos Verificados</th></tr></thead>
+  <tbody>
+    <tr><td><b>HU-01</b></td><td>Inicio de sesión institucional BUAP (`@alumno`/`@correo`), matrícula 9 dígitos, contraseña 8–20 chars, sesión JWT.</td><td>5</td><td>Completada</td><td><code>PantallaIngreso.kt</code>, <code>ValidadorLogin.kt</code>, <code>/autenticacion/ingresar</code></td></tr>
+    <tr><td><b>HU-01.1</b></td><td>Auto-registro de estudiante (5 campos), bloqueo de duplicados y saldo inicial 0.</td><td>5</td><td>Completada</td><td><code>PantallaRegistro.kt</code>, <code>ValidadorRegistro.kt</code>, <code>/autenticacion/registrar</code></td></tr>
+    <tr><td><b>HU-02</b></td><td>Pantalla principal Inicio STU, consulta de saldo y aviso directo a recarga con saldo 0.</td><td>2</td><td>Completada</td><td><code>PantallaInicioStu.kt</code>, <code>EvaluadorSaldo.kt</code>, <code>/usuarios/perfil</code></td></tr>
+    <tr><td><b>HU-03..05</b></td><td>Recarga digital SPEI sin capturas, referencia bancaria única, webhook idempotente y estado de pagos.</td><td>8</td><td>Completada</td><td><code>PantallaRecargaPasajes.kt</code>, <code>PantallaEstadoPagos.kt</code>, <code>servicio_pagos.py</code></td></tr>
+    <tr><td><b>HU-06</b></td><td>Catálogo de 9 rutas oficiales BUAP, horarios, mapa 2+2 de 36 asientos y selección/bloqueo sin sobreventa.</td><td>5</td><td>Completada</td><td><code>PantallaRutasSalidas.kt</code>, <code>MapaAsientosAutobus.kt</code>, <code>ocupacion_asientos</code></td></tr>
+    <tr><td><b>HU-07..08</b></td><td>Boleto digital QR firmado HMAC-SHA256 y consulta de historial/estado en Mis Boletos.</td><td>5</td><td>Completada</td><td><code>PantallaMisBoletos.kt</code>, <code>motor_qr.py</code>, <code>BoletosViewModel.kt</code>, <code>/ws/ocupacion</code></td></tr>
+    <tr><td><b>HU-09..10</b></td><td>Cambio de horario con rotación de versión QR sin doble cobro y cancelación con devolución de pasaje.</td><td>4</td><td>Completada</td><td><code>BoletosViewModel.kt</code>, <code>servicio_boletos.py</code>, <code>cambios_boleto</code></td></tr>
+    <tr><td><b>HU-11</b></td><td>Panel Operativo Web (6 vistas): abordaje QR, conciliación SPEI, rutas/horarios, contingencias y CSV.</td><td>5</td><td>Completada</td><td><code>/panel</code>, <code>administracion.py</code> (22 endpoints), <code>abordaje.py</code></td></tr>
+  </tbody>
+</table>
+
+<h2>1.2 Limitaciones, Pendientes y Defectos Conocidos</h2>
+<ul>
+  <li><b>Pasarela bancaria SPEI/CoDi productiva:</b> sin convenio bancario real; se implementó el flujo completo mediante referencia única + webhook idempotente + conciliación controlada en <code>/panel</code>.</li>
+  <li><b>Despliegue en nube permanente:</b> el MVP opera en servidor local SQLite WAL o expuesto temporalmente vía <b>Cloudflare Tunnel</b> (<code>compartir_internet.bat</code>); la capa SQLAlchemy está lista para PostgreSQL.</li>
+  <li><b>Escaneo QR con cámara nativa de operador y notificaciones Push (FCM):</b> previstos para un Sprint 4; actualmente la validación QR antifraude funciona al 100% en <code>/panel</code> y los avisos en vivo vía WebSocket.</li>
+  <li><b>Detalles menores conocidos:</b> espacio doble cosmético en nombre de usuario semilla en <code>datos_iniciales.py</code> y aviso <code>StarletteDeprecationWarning</code> en Pytest sin impacto funcional.</li>
+</ul>
+
+<div class="pb"></div>
+<h1 class="sec">2. Arquitectura, Diseño Técnico y Evolución de Interfaces</h1>
+
+<svg viewBox="0 0 860 270" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#003B5C"/>
+    </marker>
+  </defs>
+  <rect x="20" y="25" width="240" height="215" rx="10" fill="#E0F2FE" stroke="#003B5C" stroke-width="2"/>
+  <text x="140" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#003B5C">App Móvil Android (MVVM)</text>
+  <rect x="38" y="65" width="204" height="44" rx="6" fill="#fff" stroke="#0284C7"/>
+  <text x="140" y="84" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">7 Pantallas Jetpack Compose</text>
+  <text x="140" y="100" text-anchor="middle" font-size="10" fill="#475569">Ingreso, Registro, Inicio, SPEI, Rutas, QR</text>
+  <rect x="38" y="120" width="204" height="42" rx="6" fill="#fff" stroke="#0284C7"/>
+  <text x="140" y="138" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">ViewModels + StateFlow</text>
+  <text x="140" y="153" text-anchor="middle" font-size="10" fill="#475569">89 pruebas JUnit 4 (100% PASS)</text>
+  <rect x="38" y="173" width="204" height="48" rx="6" fill="#fff" stroke="#0284C7"/>
+  <text x="140" y="192" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">ClienteApiStu + JWT</text>
+  <text x="140" y="208" text-anchor="middle" font-size="10" fill="#475569">LAN / Emulador / Cloudflare Tunnel</text>
+
+  <rect x="320" y="25" width="265" height="215" rx="10" fill="#EFF6FF" stroke="#003B5C" stroke-width="2"/>
+  <text x="452" y="50" text-anchor="middle" font-size="13" font-weight="bold" fill="#003B5C">Servidor-STU-BUAP (FastAPI)</text>
+  <rect x="338" y="65" width="229" height="44" rx="6" fill="#fff" stroke="#003B5C"/>
+  <text x="452" y="84" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">42 Endpoints REST + 2 WebSockets</text>
+  <text x="452" y="100" text-anchor="middle" font-size="10" fill="#475569">/api/v1/* · /ws/eventos · /ws/ocupacion</text>
+  <rect x="338" y="120" width="229" height="42" rx="6" fill="#fff" stroke="#003B5C"/>
+  <text x="452" y="138" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">Seguridad y Servicios ACID</text>
+  <text x="452" y="153" text-anchor="middle" font-size="10" fill="#475569">bcrypt · JWT · HMAC-SHA256 QR · 429/413</text>
+  <rect x="338" y="173" width="229" height="48" rx="6" fill="#fff" stroke="#003B5C"/>
+  <text x="452" y="192" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">Bus Pub/Sub + 45 Tests Pytest</text>
+  <text x="452" y="208" text-anchor="middle" font-size="10" fill="#475569">Concurrencia, Idempotencia y Red Team</text>
+
+  <rect x="640" y="25" width="200" height="95" rx="10" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <text x="740" y="52" text-anchor="middle" font-size="12" font-weight="bold" fill="#92400E">Panel Operativo Web</text>
+  <text x="740" y="72" text-anchor="middle" font-size="10" fill="#78350F">/panel (6 Vistas en Vivo)</text>
+  <text x="740" y="90" text-anchor="middle" font-size="10" fill="#78350F">Conciliación SPEI · Abordaje QR</text>
+  <text x="740" y="106" text-anchor="middle" font-size="10" fill="#78350F">Rutas · Contingencias · CSV</text>
+
+  <rect x="640" y="145" width="200" height="95" rx="10" fill="#DCFCE7" stroke="#15803D" stroke-width="2"/>
+  <text x="740" y="172" text-anchor="middle" font-size="12" font-weight="bold" fill="#166534">SQLite WAL (ACID)</text>
+  <text x="740" y="192" text-anchor="middle" font-size="10" fill="#14532D">12 Tablas SQLAlchemy 2.0</text>
+  <text x="740" y="210" text-anchor="middle" font-size="10" fill="#14532D">UQ(salida, asiento) · CHECK >= 0</text>
+  <text x="740" y="226" text-anchor="middle" font-size="10" fill="#14532D">Listo para PostgreSQL</text>
+
+  <line x1="260" y1="132" x2="318" y2="132" stroke="#003B5C" stroke-width="2.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <text x="289" y="122" text-anchor="middle" font-size="9" font-weight="bold" fill="#003B5C">HTTPS/WS</text>
+  <line x1="585" y1="75" x2="638" y2="75" stroke="#003B5C" stroke-width="2.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <line x1="585" y1="192" x2="638" y2="192" stroke="#15803D" stroke-width="2.2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+</svg>
+
+<h2>2.1 Base de Datos Relacional ACID (12 Tablas SQLAlchemy 2.0)</h2>
+<p>El servidor gestiona 12 tablas con integridad referencial y candados ACID: <code>usuarios</code> (<code>CHECK pasajes_disponibles &gt;= 0</code>), <code>correos_alias</code>, <code>politicas_stu</code>, <code>ordenes_pago</code>, <code>movimientos_saldo</code> (libro mayor con <code>clave_idempotencia</code> única), <code>rutas</code> (9 rutas oficiales BUAP), <code>salidas</code>, <code>boletos</code> (versión QR HMAC-SHA256), <code>ocupacion_asientos</code> (<code>UNIQUE(salida_id, numero_asiento)</code> y <code>UNIQUE(salida_id, matricula_titular)</code>), <code>cambios_boleto</code>, <code>validaciones_abordaje</code> y <code>eventos_sistema</code>.</p>
+
+<h2>2.2 Evolución de Prototipos e Interfaces (S1 → S2 → S3 → MVP)</h2>
+<table>
+  <thead><tr><th>Etapa</th><th>Artefacto Visual / UI</th><th>Evolución Aplicada</th></tr></thead>
+  <tbody>
+    <tr><td><b>Sprint 1</b></td><td>Prototipo Figma baja fidelidad (`Pantalla 1: Ingreso`) + CLI JS</td><td>Definición de identidad visual BUAP (`#003B5C` / `#00A9E0`) y validación inicial de acceso.</td></tr>
+    <tr><td><b>Sprint 2</b></td><td>Jetpack Compose MVVM (`PantallaIngreso`, `PantallaRegistro`, `PantallaPerfil`)</td><td>Flujo B con precarga desde PF18, captura de Nombre(s)/Apellidos y contraseña segura de 8–20 chars.</td></tr>
+    <tr><td><b>Sprint 3</b></td><td>`PantallaInicioStu` + `PantallaRutasSalidas` + `MapaAsientosAutobus`</td><td>Home oficial con 4 accesos, menús desplegables compactos y mapa 2+2 de 36 lugares con leyenda.</td></tr>
+    <tr><td><b>Cierre MVP</b></td><td>7 pantallas conectadas + Panel Web `/panel` de 6 vistas</td><td>Recarga SPEI, Estado de Pagos, Mis Boletos QR, elección de asiento específico y limpieza de etiquetas técnicas.</td></tr>
+  </tbody>
+</table>
+
+<h2>2.3 Pruebas Funcionales Automatizadas y Defectos Corregidos (204 / 204 PASS)</h2>
+<p>Verificadas el <b>27/11/2026</b>: <b>91/91 pruebas JUnit 4</b> en Android (incluyendo 2 pruebas nuevas de la mejora UX de reconexión/pegado de enlaces Cloudflare y validaciones locales &lt; 3 ms) + compilación exitosa de <code>app-debug.apk</code>, <b>45/45 pruebas Pytest</b> en Backend (funcionales, concurrencia de último asiento, idempotencia SPEI y 20 ataques Red Team en <code>77.08 s</code>) y <b>70/70 pruebas Jest</b> históricas en rama <code>tests</code> (<b>206/206 PASS</b>).</p>
+<p><b>Prototipo visual de referencia (Figma):</b> <code>https://www.figma.com/design/Bp0xqXRMHwquTb9icwYuu5/STU?node-id=2-3&amp;t=VdQiIgsDBmBGdpwe-0</code></p>
+<p><b>Defectos críticos corregidos con evidencia en Git:</b> migración de contraseña vulnerable <code>DDMMAA</code> y saneamiento de datos personales (<code>2b9ff44</code>, <code>3ac1023</code>); race condition al gastar saldo=1 en 10 salidas simultáneas, bloqueo de cuentas suspendidas y protección CSV Formula Injection (<code>81f3162</code>); cabeceras anti-caché del panel y ruta absoluta SQLite (<code>ec1e1ba</code>, <code>fe603fa</code>).</p>
+
+<div class="pb"></div>
+<h1 class="sec">3. Evaluación con Usuarios Reales (U01–U05) y Mejoras Derivadas</h1>
+<div class='callout warn'><strong>ATENCIÓN — VALIDACIÓN CON USUARIOS PENDIENTE DE CARGA:</strong> Los campos de <code>U01–U05</code> aún contienen marcadores <code>PENDIENTE</code> en <code>docs/usabilidad/datos_usabilidad_U01_U05.json</code>. Completa las 5 sesiones con personas reales externas al equipo, registra sus datos reales y vuelve a ejecutar <code>python docs/generar_entregables_pdf.py</code> para actualizar automáticamente las tablas, métricas y la presentación final.</div>
+
+<h2>3.1 Protocolo de Evaluación</h2>
+<ul>
+  <li><b>Objetivo:</b> Medir efectividad (% éxito), eficiencia (tiempo en segundos), frecuencia de errores y satisfacción (<b>CSUQ abreviado 1–7</b>) en <b>5 participantes externos reales (U01–U05)</b> del perfil estudiantil universitario.</li>
+  <li><b>Condiciones:</b> Teléfono Android con <code>app-debug.apk</code> conectada al servidor reiniciado en estado limpio; técnica <i>Think-Aloud</i> sin guía paso a paso; consentimiento informado anónimo.</li>
+  <li><b>4 Tareas representativas (solo objetivos):</b> <b>T1</b> Registro/Ingreso y verificar saldo inicial; <b>T2</b> Recargar 3 pasajes SPEI y comprobar estado/saldo; <b>T3</b> Elegir ruta, horario disponible y asiento específico en mapa de 36 lugares; <b>T4</b> Mostrar boleto QR y cambiar horario o cancelar recuperando pasaje.</li>
+</ul>
+
+<h2>3.2 Tabla Comparativa de los Cinco Participantes (U01–U05)</h2>
+<table>
+  <thead><tr><th>ID</th><th>Perfil</th><th>T1 (s/Res/Err)</th><th>T2 (s/Res/Err)</th><th>T3 (s/Res/Err)</th><th>T4 (s/Res/Err)</th><th>CSUQ</th><th>Evidencia</th></tr></thead>
+  <tbody><tr><td><b>U01</b></td><td>PENDIENTE_REAL (ej. Estudiante Ingenieria, 21 anios)</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td><b>0.00/7</b></td><td><code>evidencia_U01.jpg</code></td></tr><tr><td><b>U02</b></td><td>PENDIENTE_REAL</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td><b>0.00/7</b></td><td><code>evidencia_U02.jpg</code></td></tr><tr><td><b>U03</b></td><td>PENDIENTE_REAL</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td><b>0.00/7</b></td><td><code>evidencia_U03.jpg</code></td></tr><tr><td><b>U04</b></td><td>PENDIENTE_REAL</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td><b>0.00/7</b></td><td><code>evidencia_U04.jpg</code></td></tr><tr><td><b>U05</b></td><td>PENDIENTE_REAL</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td>0s / <b>PENDIENTE</b> / 0</td><td><b>0.00/7</b></td><td><code>evidencia_U05.jpg</code></td></tr></tbody>
+</table>
+
+<h2>3.3 Métricas Calculadas por Tarea y Globales</h2>
+<table>
+  <thead><tr><th>Tarea</th><th>Éxito (E)</th><th>Parcial (EP)</th><th>Fracaso (F)</th><th>% Éxito</th><th>Tiempo Prom.</th><th>Errores</th></tr></thead>
+  <tbody><tr><td>T1: Registro, Ingreso y Saldo</td><td>0/5</td><td>0/5</td><td>0/5</td><td><b>0.0%</b></td><td>0.0 s</td><td>0</td></tr><tr><td>T2: Recarga SPEI y Estado de Pago</td><td>0/5</td><td>0/5</td><td>0/5</td><td><b>0.0%</b></td><td>0.0 s</td><td>0</td></tr><tr><td>T3: Rutas, Horario y Asiento (36)</td><td>0/5</td><td>0/5</td><td>0/5</td><td><b>0.0%</b></td><td>0.0 s</td><td>0</td></tr><tr><td>T4: Boleto QR y Cambio/Cancelación</td><td>0/5</td><td>0/5</td><td>0/5</td><td><b>0.0%</b></td><td>0.0 s</td><td>0</td></tr></tbody>
+</table>
+<div class="callout">
+  <b>Resultados Globales:</b> Tasa de éxito completo <b>0.0%</b> (0/20 tareas; 0 parciales; 0 fracasos) ·
+  Errores totales observados: <b>0</b> ·
+  Satisfacción promedio CSUQ: <b>0.00 / 7.00</b>.
+</div>
+
+<h2>3.4 Observaciones por Participante</h2>
+<div class='card-mini'><h4>U01 — PENDIENTE_REAL (ej. Estudiante Ingenieria, 21 anios) (Presencial)</h4><ul><li><b>T1 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T2 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T3 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T4 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li></ul><p><b>Comentario:</b> Pendiente | <b>Mejora sugerida:</b> Pendiente</p></div><div class='card-mini'><h4>U02 — PENDIENTE_REAL (Presencial)</h4><ul><li><b>T1 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T2 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T3 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T4 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li></ul><p><b>Comentario:</b> Pendiente | <b>Mejora sugerida:</b> Pendiente</p></div><div class='card-mini'><h4>U03 — PENDIENTE_REAL (Presencial)</h4><ul><li><b>T1 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T2 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T3 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T4 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li></ul><p><b>Comentario:</b> Pendiente | <b>Mejora sugerida:</b> Pendiente</p></div><div class='card-mini'><h4>U04 — PENDIENTE_REAL (Presencial)</h4><ul><li><b>T1 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T2 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T3 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T4 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li></ul><p><b>Comentario:</b> Pendiente | <b>Mejora sugerida:</b> Pendiente</p></div><div class='card-mini'><h4>U05 — PENDIENTE_REAL (Presencial)</h4><ul><li><b>T1 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T2 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T3 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li><li><b>T4 (PENDIENTE, 0s):</b> Sin dificultades registradas.</li></ul><p><b>Comentario:</b> Pendiente | <b>Mejora sugerida:</b> Pendiente</p></div>
+
+<h2>3.5 Hallazgos Relevantes y Backlog de Mejoras Priorizadas</h2>
+<table>
+  <thead><tr><th>ID</th><th>Problema Identificado</th><th>Evidencia</th><th>Severidad</th><th>Impacto UX</th><th>Prioridad</th><th>Solución Propuesta</th><th>Estado</th></tr></thead>
+  <tbody><tr><td><b>H-01</b></td><td>Bloqueo al registrarse o iniciar sesion cuando cambia la red del servidor (IP de casa, IP universitaria y enlace temporal de Cloudflare Tunnel) + demora inicial de enlace TLS en Cloudflare</td><td>Observado en pruebas reales en dispositivo externo de docente (demora por enlace Cloudflare) y al cambiar de red entre dispositivos fisicos</td><td><b>Alta</b></td><td>Impedia completar el registro o inicio de sesion si la app retenia una IP anterior o si el usuario debia teclear manualmente la URL de Cloudflare.</td><td>P1 - Alta</td><td>Implementado en Android: historial persistente de hasta 5 redes recientes en auto-conexion, boton 1-toque &#x27;Pegar enlace&#x27; (extrae URL limpia incluso desde mensajes de WhatsApp) en DialogoConfiguracionServidor.kt y acceso directo &#x27;Cambiar IP / Tunel&#x27; en PantallaIngreso y PantallaRegistro + 2 pruebas unitarias nuevas.</td><td><b>Corregido</b></td></tr><tr><td><b>H-02</b></td><td>En versiones previas no era posible seleccionar un asiento especifico en el mapa de 36 lugares ni cancelar boletos desde botones no vinculados al servidor</td><td>Detectado durante sesiones de prueba funcional en dispositivos fisicos previos al cierre</td><td><b>Alta</b></td><td>Restringia el control del estudiante sobre su lugar en el autobus y bloqueaba la recuperacion de pasaje al cancelar.</td><td>P1 - Alta</td><td>Se conecto la seleccion interactiva de asiento especifico en MapaAsientosAutobus/RutasViewModel y los endpoints de cambio/cancelacion de boletos en BoletosViewModel (commits 3256534 y fe603fa).</td><td><b>Corregido</b></td></tr><tr><td><b>H-03</b></td><td>Limitacion previa para dar de alta rutas y horarios nuevos desde el Panel Operativo y retencion de cache en navegador</td><td>Detectado al configurar salidas de prueba desde el servidor</td><td><b>Media</b></td><td>Dificultaba administrar salidas reales en vivo sin reiniciar la base de datos.</td><td>P2 - Media</td><td>Se habilito CRUD completo de rutas y horarios AM/PM en /panel con cabeceras anti-cache y validacion de payload (commits ca6637b, fe603fa y ec1e1ba).</td><td><b>Corregido</b></td></tr><tr><td><b>H-04</b></td><td>URL efimera de Cloudflare Tunnel al reiniciar el servidor local</td><td>Observado en pruebas remotas multi-dispositivo (celular del docente y companero)</td><td><b>Media</b></td><td>Requiere compartir un nuevo enlace cada vez que se reinicia compartir_internet.bat; en un Sprint 4 debe migrarse a dominio HTTPS fijo.</td><td>P2 - Media</td><td>Despliegue permanente en servidor nube con dominio HTTPS estable y base de datos PostgreSQL (resticcion de infraestructura documentada).</td><td><b>Pendiente</b></td></tr></tbody>
+</table>
+
+<div class="pb"></div>
+<h1 class="sec">4. Cierre y Evaluación de los Tres Sprints</h1>
+<table>
+  <thead><tr><th>Iteración</th><th>SP Comp.</th><th>SP DoD</th><th>Incremento Entregado</th><th>Principales Desviaciones</th></tr></thead>
+  <tbody>
+    <tr><td><b>Sprint 1</b> (Oct 2026)</td><td>5 SP (Ind.)</td><td>5 SP (100%)</td><td>HU-01 (Login, 19 tests Jest, manuales, repo GitHub).</td><td>Sin desviación individual; surgió HU-01.1 por brecha PF18.</td></tr>
+    <tr><td><b>Sprint 2</b> (Nov 2026)</td><td>19 SP (Eq.)</td><td>5 SP (26.3%)</td><td>HU-01.1 (5 campos), Android Compose MVVM, 21 tests adversariales.</td><td>Ausencia de entregas técnicas del resto del equipo (R-01) y migración Android.</td></tr>
+    <tr><td><b>Sprint 3</b> (20 Nov)</td><td>18 SP (Eq.)</td><td>7 SP (38.9%)</td><td>HU-02 (Saldo/Inicio) y HU-06 (9 rutas, mapa 36) + saneamiento (70 tests).</td><td>Ejecución individual; SPEI, QR y backend quedaron para consolidación final.</td></tr>
+    <tr><td><b>Cierre MVP</b> (21–27 Nov)</td><td>22 SP (Brecha)</td><td>22 SP (100%)</td><td>Backend FastAPI/SQLite ACID, WebSockets, Panel Web, HU-03..05 y HU-07..11 (204 tests).</td><td>Concentración intensiva en última semana; menor holgura para pruebas U01–U05.</td></tr>
+  </tbody>
+</table>
+
+<h2>4.1 Evaluación Crítica del Proceso</h2>
+<ul>
+  <li><b>Logrado vs. Pendiente:</b> Se completó el 100% del flujo operativo MVP (HU-01..HU-11). Solo quedaron fuera integraciones externas productivas (SPEI bancario real, PostgreSQL en nube, FCM/SMTP y app cámara para conductor).</li>
+  <li><b>Precisión de Planning Poker:</b> Acertado en complejidad técnica relativa por historia, pero falló en capacidad grupal en S2 (26.3%) y S3 (38.9%) al asumir 4 desarrolladores activos cuando la velocidad empírica real fue de 1 desarrollador (5–7 SP/sprint).</li>
+  <li><b>Riesgos que impactaron y gestión:</b> <code>R-01</code> (desbalance de equipo) y <code>R-05</code> (sobrestimación) se materializaron; <code>R-02</code> (backend), <code>R-03</code> (contraseña/privacidad), <code>R-04</code> (coherencia arquitectónica) y <code>R-06</code> (seguridad Red Team) fueron mitigados y cerrados.</li>
+  <li><b>Cambios desde retrospectivas:</b> Creación de HU-01.1, eliminación de contraseña <code>DDMMAA</code>, saneamiento de datos ficticios y cumplimiento de <code>AM-04</code> (contratos REST + SQLite probados antes de conectar pantallas SPEI/QR).</li>
+  <li><b>En un Sprint adicional (Sprint 4):</b> Pruebas de usabilidad tempranas desde el Sprint 2, despliegue cloud con PostgreSQL, app lectora QR de cámara para operadores y cortes verificables al día 4 de cada iteración.</li>
+</ul>
+
+<h1 class="sec">5. Gestión de Riesgos Final y Retrospectivas</h1>
+<table>
+  <thead><tr><th>ID</th><th>Riesgo</th><th>Prioridad</th><th>Acción Real Ejecutada</th><th>Estado Final</th></tr></thead>
+  <tbody>
+    <tr><td><b>R-01</b></td><td>Participación desigual en Equipo 1</td><td>1 (Crítica)</td><td>Incrementos verticales autónomos y reporte diferenciado con <code>git shortlog</code>.</td><td>Materializado / Gestionado</td></tr>
+    <tr><td><b>R-02</b></td><td>Falta de servidor backend ACID</td><td>2 (Alta)</td><td>Construcción de <code>Servidor-STU-BUAP</code> (42 endpoints, 45 tests Pytest) conectado a Android.</td><td><b>Mitigado / Cerrado</b></td></tr>
+    <tr><td><b>R-03</b></td><td>Contraseña débil DDMMAA y datos reales</td><td>3 (Alta)</td><td>Contraseña 8–20 chars + bcrypt + saneamiento total a datos ficticios + 21 tests adversariales.</td><td><b>Mitigado / Cerrado</b></td></tr>
+    <tr><td><b>R-04</b></td><td>Desalineación JS/Jest vs. Android/Python</td><td>4 (Media)</td><td>Arquitectura documentada por ramas y validadores BICEP/CORRECT sincronizados.</td><td><b>Mitigado / Cerrado</b></td></tr>
+    <tr><td><b>R-05</b></td><td>Sobrestimación en Planning Poker</td><td>5 (Alta)</td><td>Recalibración por velocidad empírica real (6–8 SP por dev activo) y cierre crítico.</td><td>Materializado / Aprendido</td></tr>
+    <tr><td><b>R-06</b></td><td>Seguridad al exponer por Internet</td><td>6 (Alta)</td><td>JWT, HMAC-SHA256, rate limit 429, payload 413, CSP, sanitización CSV y 20 tests Red Team.</td><td><b>Mitigado / Cerrado</b></td></tr>
+    <tr><td><b>R-07</b></td><td>Fallo de Wi-Fi en demo final</td><td>7 (Alta)</td><td>Respaldo dual: LAN/hotspot + Cloudflare Tunnel + emulador local + botón Reiniciar demo.</td><td>Mitigado / Monitoreado</td></tr>
+    <tr><td><b>R-08</b></td><td>Ventana ajustada para 5 pruebas U01–U05</td><td>1 (Crítica)</td><td>Protocolo ágil de 12 min/usuario + script automatizado + ventana de mejora real.</td><td>En Atención Activa</td></tr>
+  </tbody>
+</table>
+
+<h1 class="sec">6. Manual Breve de Usuario, Acceso e Instalación</h1>
+<p><b>Ejecución rápida:</b> (1) Abrir <code>Servidor-STU-BUAP\iniciar_demo.bat</code> (local), <code>iniciar_red_local.bat</code> (Wi-Fi) o <code>compartir_internet.bat</code> (túnel público HTTPS); (2) Instalar <code>stu-buap\android-app\app\build\outputs\apk\debug\app-debug.apk</code> en Android 7–17 y configurar la URL del servidor; (3) Operar con las cuentas ficticias precargadas: <code>mateo.morales@alumno.buap.mx</code> / <code>202345678</code> / <code>AccesoStu99</code> (10 pasajes) o registrando un nuevo estudiante.</p>
+
+<h1 class="sec">7. Registro de Contribuciones Individuales y Evidencias</h1>
+<table>
+  <thead><tr><th>Integrante</th><th>Contribución Real Verificada</th><th>Commits Git</th><th>Evidencia</th></tr></thead>
+  <tbody>
+    <tr><td><b>Fernando Jesús Hernández Gorgua</b> (<code>202068344</code> / <code>Ferna17</code>)</td><td>Desarrollo completo Android MVVM + Backend FastAPI/SQLite/WebSockets + Panel Web 6 vistas + 204 pruebas automatizadas + Seguridad Red Team + Riesgos, Retrospectivas y Documentación.</td><td><b>29+ (100%)</b></td><td><code>https://github.com/Ferna17/stu-buap</code> (ramas <code>aplicacion</code>, <code>servidor</code>, <code>tests</code>, <code>main</code>), <code>docs/*</code> y reportes S1–S3.</td></tr>
+    <tr><td><b>Javier, Diego, Javier S.</b> (Equipo 1)</td><td>Participación inicial en análisis AS-IS y bosquejos preliminares del Sprint 1. Sin commits ni código verificable en Sprints 2, 3 ni cierre MVP.</td><td>0</td><td>Registro de control de cambios del Sprint 1 (15–18 Oct 2026).</td></tr>
+  </tbody>
+</table>
+
+</body>
+</html>

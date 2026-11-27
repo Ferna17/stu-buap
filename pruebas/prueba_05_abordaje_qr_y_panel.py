@@ -182,3 +182,43 @@ async def prueba_crear_y_editar_horario_solo_con_fecha_hora_am_pm_y_reservar_asi
     )
     assert r_res.status_code == 201
     assert r_res.json()["boleto"]["asiento"] == 12
+
+
+async def prueba_panel_sin_cache_obsoleta_y_alta_horario_payload_navegador(cliente):
+    """Verifica cabeceras anti-caché, versionado ?v= en estáticos y creación desde el payload JS."""
+    from datetime import datetime, timedelta, timezone
+
+    r_panel = await cliente.get("/panel")
+    assert r_panel.status_code == 200
+    assert "no-store" in r_panel.headers.get("cache-control", "")
+    assert "/estaticos/js/principal_panel.js?v=" in r_panel.text
+    assert "/estaticos/js/vista_rutas.js?v=" in r_panel.text
+    assert "campo-nueva-hora" not in r_panel.text
+
+    r_js = await cliente.get("/estaticos/js/principal_panel.js")
+    assert r_js.status_code == 200
+    assert "no-cache" in r_js.headers.get("cache-control", "")
+    assert "campo-nueva-hora" not in r_js.text
+
+    cab_admin = await obtener_cabeceras_admin(cliente)
+    futura_iso_z = (
+        (datetime.now(timezone.utc) + timedelta(hours=4))
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+    r_crear = await cliente.post(
+        "/api/v1/administracion/salidas",
+        json={
+            "rutaId": "CU-CU2",
+            "horaSalida": None,
+            "anden": "Andén 3",
+            "estadoBase": "DISPONIBLE",
+            "fechaHoraSalida": futura_iso_z,
+        },
+        headers=cab_admin,
+    )
+    assert r_crear.status_code == 201
+    salida = r_crear.json()["salida"]
+    assert r_crear.json()["ok"] is True
+    assert "a. m." in salida["horaSalida"] or "p. m." in salida["horaSalida"]

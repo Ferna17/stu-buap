@@ -471,36 +471,45 @@
 
     document.getElementById("formulario-nueva-salida").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const anden = document.getElementById("campo-nuevo-anden").value.trim();
-      const estadoBase = selNuevoEstado.value;
-      const fechaValor = campoNuevaFecha.value.trim();
-      let fechaHoraSalida = null;
-      let horaSalida = null;
-      if (estadoBase === "PROXIMO") {
-        horaSalida = "Hora por confirmar";
-      } else if (fechaValor) {
-        const dt = new Date(fechaValor);
-        fechaHoraSalida = Number.isNaN(dt.getTime()) ? fechaValor : dt.toISOString();
-      } else {
-        mostrarAlerta("alerta-salidas", false, "Selecciona una fecha y hora de salida en AM / PM.");
-        return;
+      try {
+        const rutaId = estado.rutaSeleccionada || document.getElementById("sel-ruta")?.value || "";
+        if (!rutaId) {
+          mostrarAlerta("alerta-salidas", false, "Selecciona una ruta antes de agregar el horario.");
+          return;
+        }
+        const anden = document.getElementById("campo-nuevo-anden").value.trim();
+        const estadoBase = selNuevoEstado.value;
+        const fechaValor = campoNuevaFecha.value.trim();
+        let fechaHoraSalida = null;
+        let horaSalida = null;
+        if (estadoBase === "PROXIMO") {
+          horaSalida = "Hora por confirmar";
+        } else if (fechaValor) {
+          const dt = new Date(fechaValor);
+          fechaHoraSalida = Number.isNaN(dt.getTime()) ? fechaValor : dt.toISOString();
+        } else {
+          mostrarAlerta("alerta-salidas", false, "Selecciona una fecha y hora de salida en AM / PM.");
+          return;
+        }
+        const { codigo, datos } = await llamarApi("/api/v1/administracion/salidas", {
+          method: "POST",
+          body: JSON.stringify({
+            rutaId,
+            horaSalida,
+            anden,
+            estadoBase,
+            fechaHoraSalida,
+          }),
+        });
+        mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo agregar el horario");
+        if (datos.ok && datos.salida) {
+          campoNuevaFecha.value = obtenerFechaFuturaInput();
+          estado.salidaSeleccionadaId = datos.salida.id;
+        }
+        await programarRefresco(["metricas", "rutas"]);
+      } catch (err) {
+        mostrarAlerta("alerta-salidas", false, "Error al agregar horario: " + (err?.message || "intenta de nuevo"));
       }
-      const { codigo, datos } = await llamarApi("/api/v1/administracion/salidas", {
-        method: "POST",
-        body: JSON.stringify({
-          rutaId: estado.rutaSeleccionada,
-          horaSalida,
-          anden,
-          estadoBase,
-          fechaHoraSalida,
-        }),
-      });
-      mostrarAlerta("alerta-salidas", codigo < 400 && datos.ok, datos.mensaje || "No se pudo agregar el horario");
-      if (datos.ok && datos.salida) {
-        campoNuevaFecha.value = obtenerFechaFuturaInput();
-        estado.salidaSeleccionadaId = datos.salida.id;
-      }
-      await programarRefresco(["metricas", "rutas"]);
     });
 
     document.getElementById("btn-validar-qr").addEventListener("click", async () => {

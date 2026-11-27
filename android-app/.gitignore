@@ -1,6 +1,7 @@
 # Archivos generados por Gradle y Android Studio
 *.iml
 .gradle
+.kotlin/
 /local.properties
 /.idea/
 .DS_Store
